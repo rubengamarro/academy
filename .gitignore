@@ -1,0 +1,17 @@
+# Entorno y secretos
+.venv/
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Cachés de herramientas
+.pytest_cache/
+.ruff_cache/
+
+# Notas privadas para Claude (no se suben al repo)
+CLAUDE.md

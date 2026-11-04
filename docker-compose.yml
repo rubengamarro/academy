@@ -1,0 +1,14 @@
+# Servicios pesados del proyecto. De momento solo Ollama (el servidor del LLM local).
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: academia-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      # Volumen con nombre: los modelos descargados sobreviven a reinicios y a `docker compose down`.
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  ollama_data:
