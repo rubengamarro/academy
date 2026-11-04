@@ -1,5 +1,6 @@
 """Tests for the web API with FastAPI's TestClient and a temporary database."""
 
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -7,7 +8,7 @@ import pytest
 
 pytest.importorskip("fastapi")  # la API es opcional: pip install -e ".[api]"
 
-from fakes import ScriptedAgentLLM, text_block, tool_use_block  # noqa: E402
+from fakes import FakeLLM, ScriptedAgentLLM, text_block, tool_use_block  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from academia.api.app import create_app  # noqa: E402
@@ -123,6 +124,81 @@ def test_tutor_needs_a_course(client: TestClient) -> None:
     response = client.post(f"/api/tutor/{ana}/en/messages", json={"message": "hola"})
 
     assert response.status_code == 404
+
+
+def poll_job(client: TestClient, job_id: str) -> dict:
+    for _ in range(250):
+        job = client.get(f"/api/jobs/{job_id}").json()
+        if job["status"] in ("done", "error"):
+            return job
+        time.sleep(0.02)
+    raise AssertionError("job did not finish")
+
+
+def test_speaking_cast(client: TestClient) -> None:
+    cast = client.get("/api/speaking/cast").json()
+
+    assert "barista" in {c["id"] for c in cast["characters"]}
+    assert "free" in {t["id"] for t in cast["topics"]}
+
+
+def test_speaking_conversation_report_and_xp(client: TestClient) -> None:
+    ana = new_profile(client)
+    client.post(f"/api/profiles/{ana}/courses", json={"language": "en"})
+    error = {"original": "go", "correction": "went", "explanation": "x", "category": "verb_tense"}
+    feedback = {"summary": "Bien.", "strengths": ["Fluidez"], "tips": []}
+    client.app.state.llm = FakeLLM(tool_results=[{"errors": [error]}, feedback])  # type: ignore[attr-defined]
+
+    started = client.post(
+        "/api/speaking/sessions",
+        json={"profile_id": ana, "language": "en", "character_id": "barista"},
+    ).json()
+    session = started["session_id"]
+    greeting = client.post(f"/api/speaking/sessions/{session}/start").text
+    reply = client.post(f"/api/speaking/sessions/{session}/messages", json={"text": "I go"}).text
+    job = client.post(f"/api/speaking/sessions/{session}/finish").json()
+    result = poll_job(client, job["job_id"])["result"]
+
+    assert started["partner"]["name"] == "Leo"
+    assert greeting == reply == "Hello there!"
+    assert result["report"]["total_errors"] == 1
+    assert result["report"]["messages"][0]["errors"][0]["label"] == "Tiempo verbal"
+    assert result["xp"]["amount"] == 10
+    assert client.get(f"/api/profiles/{ana}/courses/en/dashboard").json()["xp"] == 10
+
+
+def test_speaking_free_talk_with_the_mascot(client: TestClient) -> None:
+    ana = new_profile(client)
+    client.post(f"/api/profiles/{ana}/courses", json={"language": "ca"})
+
+    started = client.post(
+        "/api/speaking/sessions", json={"profile_id": ana, "language": "ca", "topic_id": "food"}
+    ).json()
+
+    assert started["partner"]["kind"] == "mascot" and started["partner"]["name"] == "Pere"
+    assert client.post("/api/speaking/sessions/nope/start").status_code == 404
+
+
+class FakeVoice:
+    def transcribe(self, file, language):  # noqa: ANN001, ANN201
+        return f"heard {language.code}: {file.read().decode()}"
+
+    def synthesize(self, text, language, slow=False):  # noqa: ANN001, ANN201
+        return b"RIFF" + text.encode()
+
+
+def test_speech_endpoints(client: TestClient) -> None:
+    client.app.state.voice = FakeVoice()  # type: ignore[attr-defined]
+
+    heard = client.post(
+        "/api/speech/transcribe",
+        files={"audio": ("rec.webm", b"hello", "audio/webm")},
+        data={"language": "en"},
+    ).json()
+    audio = client.post("/api/speech/synthesize", json={"language": "fr", "text": "Bonjour"})
+
+    assert heard == {"text": "heard en: hello"}
+    assert audio.headers["content-type"] == "audio/wav" and audio.content == b"RIFFBonjour"
 
 
 def test_course_validation(client: TestClient) -> None:

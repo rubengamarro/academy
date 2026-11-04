@@ -5,6 +5,8 @@ import { CourseHome } from "./pages/CourseHome";
 import { CourseLayout } from "./pages/CourseLayout";
 import { CoursesPage } from "./pages/CoursesPage";
 import { ProfilesPage } from "./pages/ProfilesPage";
+import { SpeakingChat } from "./pages/speaking/SpeakingChat";
+import { SpeakingMenu } from "./pages/speaking/SpeakingMenu";
 
 // Mapa de la web:
 //   /                       elegir perfil
@@ -19,7 +21,8 @@ export function App() {
           <Route path="/p/:profileId" element={<CoursesPage />} />
           <Route path="/p/:profileId/:lang" element={<CourseLayout />}>
             <Route index element={<CourseHome />} />
-            <Route path="speaking" element={<ComingSoon title="Speaking" />} />
+            <Route path="speaking" element={<SpeakingMenu />} />
+            <Route path="speaking/chat/:sessionId" element={<SpeakingChat />} />
             <Route path="writing" element={<ComingSoon title="Writing" />} />
             <Route path="practice" element={<ComingSoon title="Exámenes y ejercicios" />} />
           </Route>

@@ -11,8 +11,11 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from academia.api.routes import meta, profiles, tutor
+from academia.api.jobs import JobManager
+from academia.api.memory import MemoryStore
+from academia.api.routes import jobs, meta, profiles, speaking, speech, tutor
 from academia.api.tutor import TutorSessions
+from academia.api.voice_service import VoiceService
 from academia.config import Settings, load_settings
 from academia.db import Database
 from academia.game_store import NotFoundError
@@ -30,7 +33,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     Database(app.state.settings.db_path).close()  # crea o migra la base al arrancar
     # Un único cliente del modelo para toda la app (es seguro usarlo desde varios hilos).
     app.state.llm = LLMClient(app.state.settings, max_tokens=2048)
-    app.state.tutors = TutorSessions()
+    app.state.tutors = TutorSessions()  # conversaciones con Félix
+    app.state.speaking = MemoryStore()  # conversaciones de speaking en curso
+    app.state.jobs = JobManager()  # tareas largas en segundo plano
+    app.state.voice = VoiceService(app.state.settings)  # Whisper + Piper (se cargan al usarlos)
 
     app.add_middleware(
         CORSMiddleware,
@@ -51,4 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(meta.router)
     app.include_router(profiles.router)
     app.include_router(tutor.router)
+    app.include_router(speaking.router)
+    app.include_router(speech.router)
+    app.include_router(jobs.router)
     return app

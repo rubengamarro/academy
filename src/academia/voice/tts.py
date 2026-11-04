@@ -5,8 +5,6 @@ from typing import Any
 
 import numpy as np
 
-from academia.voice.audio import play
-
 
 class TextToSpeech:
     """Speaks text with one Piper voice."""
@@ -52,5 +50,8 @@ class TextToSpeech:
         return audio.astype(np.float32), chunks[0].sample_rate
 
     def speak(self, text: str) -> None:
+        """Say `text` on this computer's speakers (terminal only: the web plays it itself)."""
+        from academia.voice.audio import play  # necesita tarjeta de sonido
+
         if text.strip():
             play(*self.synthesize(text))

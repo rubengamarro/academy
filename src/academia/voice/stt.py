@@ -4,7 +4,7 @@ from typing import Any
 
 import numpy as np
 
-from academia.voice.audio import SAMPLE_RATE
+from academia.voice.wav import SAMPLE_RATE
 
 # Whisper tiende a "arreglar" la gramática al transcribir. Esta pista le pide
 # que respete lo que se dice: queremos los errores del alumno tal cual.
@@ -34,15 +34,26 @@ class SpeechToText:
             self._model = WhisperModel(self.model_size, device="cpu", compute_type="int8")
         return self._model
 
-    def transcribe(self, audio: np.ndarray) -> str:
+    def transcribe(self, audio: np.ndarray, language: str | None = None) -> str:
+        """Transcribe audio. `language` overrides the default one (the web serves many)."""
         if audio.size < MIN_SECONDS * SAMPLE_RATE:
             return ""
         segments, _info = self.load().transcribe(
             audio,
-            language=self.language,
+            language=language or self.language,
             beam_size=5,
             vad_filter=True,  # ignora los silencios
             initial_prompt=LEARNER_PROMPT,
             condition_on_previous_text=False,
         )
         return " ".join(segment.text.strip() for segment in segments).strip()
+
+
+def decode_audio(file: Any) -> np.ndarray:
+    """Turn an uploaded audio file (webm, ogg, wav...) into 16 kHz mono samples.
+
+    faster-whisper trae PyAV (FFmpeg), que entiende el formato que graba el navegador.
+    """
+    from faster_whisper import decode_audio as whisper_decode
+
+    return whisper_decode(file, sampling_rate=SAMPLE_RATE)

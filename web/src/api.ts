@@ -98,6 +98,39 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+// --- Jobs (tareas largas en segundo plano) ---------------------------------------
+
+export type Job<T> = {
+  id: string;
+  status: "queued" | "running" | "done" | "error";
+  progress: number;
+  message: string;
+  result: T | null;
+  error: string | null;
+};
+
+// --- Speaking --------------------------------------------------------------------
+
+export type Character = { id: string; name: string; emoji: string; color: string; title: string; scene: string };
+export type Topic = { id: string; emoji: string; label: string };
+export type Partner = Character & { kind: "character" | "mascot" };
+
+export type ReportError = {
+  original: string;
+  correction: string;
+  explanation: string;
+  category: string;
+  label: string;
+};
+
+export type ConversationReport = {
+  total_messages: number;
+  total_errors: number;
+  messages: { text: string; failed: boolean; errors: ReportError[] }[];
+  errors_by_category: { category: string; label: string; count: number }[];
+  feedback: { summary: string; strengths: string[]; tips: string[] } | null;
+};
+
 export type Section = "speaking" | "writing" | "practice";
 
 export type TutorAction = { section: Section; label: string; focus: string };
@@ -122,4 +155,69 @@ export const api = {
     post<TutorReply>(`/api/tutor/${profileId}/${language}/messages`, { message }),
   resetTutor: (profileId: number, language: string) =>
     request<void>(`/api/tutor/${profileId}/${language}`, { method: "DELETE" }),
+
+  job: <T>(id: string) => request<Job<T>>(`/api/jobs/${id}`),
+
+  cast: () => request<{ characters: Character[]; topics: Topic[] }>("/api/speaking/cast"),
+  startSpeaking: (data: { profile_id: number; language: string; character_id?: string; topic_id?: string }) =>
+    post<{ session_id: string; partner: Partner }>("/api/speaking/sessions", data),
+  finishSpeaking: (sessionId: string) => post<{ job_id: string }>(`/api/speaking/sessions/${sessionId}/finish`, {}),
+
+  transcribe: async (audio: Blob, language: string) => {
+    const form = new FormData();
+    form.append("audio", audio, "recording.webm");
+    form.append("language", language);
+    return request<{ text: string }>("/api/speech/transcribe", { method: "POST", body: form });
+  },
+  synthesize: async (language: string, text: string, slow: boolean): Promise<Blob> => {
+    const response = await fetch("/api/speech/synthesize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ language, text, slow }),
+    });
+    if (!response.ok) throw new ApiError(response.status, (await response.json()).detail ?? "Sin voz");
+    return response.blob();
+  },
 };
+
+/**
+ * POST que devuelve texto en streaming: llama a onText con el texto acumulado
+ * cada vez que llega un trozo, y al final devuelve el texto completo.
+ */
+export async function streamText(path: string, body: unknown, onText: (text: string) => void): Promise<string> {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok || !response.body) {
+    let message = response.statusText;
+    try {
+      message = (await response.json()).detail ?? message;
+    } catch {
+      /* sin JSON */
+    }
+    throw new ApiError(response.status, message);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value, { stream: true });
+    onText(text);
+  }
+  return text;
+}
+
+/** Pregunta por un job cada poco hasta que termina; avisa de cada cambio. */
+export async function waitForJob<T>(id: string, onUpdate: (job: Job<T>) => void, every = 1200): Promise<T> {
+  for (;;) {
+    const job = await api.job<T>(id);
+    onUpdate(job);
+    if (job.status === "done") return job.result as T;
+    if (job.status === "error") throw new Error(job.error ?? "La tarea ha fallado");
+    await new Promise((resolve) => setTimeout(resolve, every));
+  }
+}

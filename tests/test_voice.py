@@ -11,7 +11,7 @@ import pytest
 np = pytest.importorskip("numpy")
 pytest.importorskip("sounddevice")
 
-from academia.voice import tts as tts_module  # noqa: E402
+from academia.voice import audio as audio_module  # noqa: E402
 from academia.voice.audio import SAMPLE_RATE, resample, save_wav  # noqa: E402
 from academia.voice.io import VoiceIO  # noqa: E402
 from academia.voice.languages import piper_voice, whisper_language  # noqa: E402
@@ -113,7 +113,7 @@ def test_speak_plays_audio_and_skips_empty_text(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     played: list[int] = []
-    monkeypatch.setattr(tts_module, "play", lambda audio, rate: played.append(rate))
+    monkeypatch.setattr(audio_module, "play", lambda audio, rate: played.append(rate))
     piper = FakePiper()
     tts = TextToSpeech("en_US-lessac-medium", tmp_path, voice=piper)
 
@@ -128,7 +128,7 @@ def test_speak_plays_audio_and_skips_empty_text(
 
 
 def test_voice_io_listens_and_speaks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(tts_module, "play", lambda audio, rate: None)
+    monkeypatch.setattr(audio_module, "play", lambda audio, rate: None)
     piper = FakePiper()
     voice = VoiceIO(
         SpeechToText(model=FakeWhisper("I like pizza")),

@@ -1,17 +1,25 @@
-"""Microphone recording, playback and WAV files.
+"""Microphone recording and playback on this computer (used by the terminal scripts).
 
-El audio es un array de numpy con valores entre -1 y 1 (float32), una
-muestra por cada instante. Grabamos a 16 kHz y en mono porque es justo
-lo que espera Whisper.
+Grabamos a 16 kHz y en mono porque es justo lo que espera Whisper. Las
+utilidades que no necesitan tarjeta de sonido (WAV, remuestreo) están en
+`wav.py`; se re-exportan aquí para no romper los imports antiguos.
 """
-
-import wave
-from pathlib import Path
 
 import numpy as np
 import sounddevice as sd
 
-SAMPLE_RATE = 16_000
+from academia.voice.wav import SAMPLE_RATE, resample, save_wav, wav_bytes
+
+__all__ = [
+    "SAMPLE_RATE",
+    "VoiceError",
+    "play",
+    "record_seconds",
+    "record_until_enter",
+    "resample",
+    "save_wav",
+    "wav_bytes",
+]
 
 
 class VoiceError(RuntimeError):
@@ -53,23 +61,3 @@ def play(audio: np.ndarray, sample_rate: int) -> None:
         sd.wait()
     except sd.PortAudioError as error:
         raise VoiceError(f"Could not play audio: {error}") from error
-
-
-def save_wav(path: Path, audio: np.ndarray, sample_rate: int) -> None:
-    """Save float audio as a 16-bit mono WAV file."""
-    pcm = (np.clip(audio, -1.0, 1.0) * 32767).astype(np.int16)
-    with wave.open(str(path), "wb") as wav:
-        wav.setnchannels(1)
-        wav.setsampwidth(2)
-        wav.setframerate(sample_rate)
-        wav.writeframes(pcm.tobytes())
-
-
-def resample(audio: np.ndarray, from_rate: int, to_rate: int = SAMPLE_RATE) -> np.ndarray:
-    """Change the sample rate with linear interpolation (good enough for speech)."""
-    if from_rate == to_rate or audio.size == 0:
-        return audio.astype(np.float32)
-    duration = audio.size / from_rate
-    new_times = np.linspace(0, duration, int(duration * to_rate), endpoint=False)
-    old_times = np.arange(audio.size) / from_rate
-    return np.interp(new_times, old_times, audio).astype(np.float32)

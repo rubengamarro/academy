@@ -15,6 +15,9 @@ CEFR_LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
 # Mensaje "invisible" que hace que el tutor abra la conversación.
 # La API exige que el primer mensaje sea del usuario, así que lo simulamos.
 START_INSTRUCTION = "(The student has just joined. Greet them and suggest a topic to talk about.)"
+SCENE_START_INSTRUCTION = (
+    "(The student has just arrived. Start the scene in character with a greeting.)"
+)
 
 
 class ChatModel(Protocol):
@@ -23,9 +26,9 @@ class ChatModel(Protocol):
     def stream(self, messages: list[MessageParam], system: str = "") -> Iterator[str]: ...
 
 
-def build_system_prompt(language: str, level: str) -> str:
-    """Instructions that define how the tutor behaves."""
-    return f"""You are a friendly language tutor having a conversation with a student.
+def build_system_prompt(language: str, level: str, scenario: str = "") -> str:
+    """Instructions that define how the tutor behaves (and, optionally, who it plays)."""
+    prompt = f"""You are a friendly language tutor having a conversation with a student.
 
 - Speak ONLY in {language}, even if the student writes in another language.
 - The student's level is {level} (CEFR). Use vocabulary and grammar suitable for that level.
@@ -34,6 +37,10 @@ def build_system_prompt(language: str, level: str) -> str:
 - Do not explain grammar or list mistakes. If the student makes a mistake, simply use the
   correct form naturally in your reply.
 - Plain text only: no markdown, no emojis."""
+    if scenario:
+        # Personajes (fase 7): el mismo tutor, pero interpretando un papel.
+        prompt += f"\n\n{scenario}"
+    return prompt
 
 
 class ConversationAgent:
@@ -45,21 +52,23 @@ class ConversationAgent:
         language: str = "English",
         level: str = "B1",
         max_history: int = 20,
+        scenario: str = "",
     ) -> None:
         if level not in CEFR_LEVELS:
             raise ValueError(f"Unknown level {level!r}. Use one of: {', '.join(CEFR_LEVELS)}")
         self.llm = llm
         self.language = language
         self.level = level
-        self.system_prompt = build_system_prompt(language, level)
+        self.scenario = scenario
+        self.system_prompt = build_system_prompt(language, level, scenario)
         # Ventana de contexto: el modelo solo "ve" un número limitado de tokens,
         # así que solo le enviamos los últimos `max_history` mensajes.
         self.max_history = max_history
         self.history: list[MessageParam] = []
 
     def start(self) -> Iterator[str]:
-        """Let the tutor open the conversation."""
-        return self.reply(START_INSTRUCTION)
+        """Let the tutor open the conversation (in character if there is a scenario)."""
+        return self.reply(SCENE_START_INSTRUCTION if self.scenario else START_INSTRUCTION)
 
     def reply(self, user_text: str) -> Iterator[str]:
         """Add the student's message, stream the tutor's answer and remember it."""

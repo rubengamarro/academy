@@ -1,0 +1,64 @@
+"""Tests for background jobs and the characters skill."""
+
+import time
+
+from academia.api.jobs import Job, JobManager
+from academia.characters import load_cast
+from academia.languages import get_language
+
+
+def wait_for(job: Job, timeout: float = 5) -> dict:
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        snapshot = job.snapshot()
+        if snapshot["status"] in ("done", "error"):
+            return snapshot
+        time.sleep(0.02)
+    raise AssertionError("job did not finish")
+
+
+def test_job_runs_and_reports_progress() -> None:
+    manager = JobManager()
+
+    def task(report):  # noqa: ANN001, ANN202
+        report(0.5, "a mitad")
+        return {"answer": 42}
+
+    job = manager.submit(task)
+    result = wait_for(job)
+
+    assert result["status"] == "done" and result["result"] == {"answer": 42}
+    assert result["progress"] == 1.0
+    assert result["message"] == "a mitad"  # el último mensaje que envió la tarea
+    assert manager.get(job.id) is job
+
+
+def test_job_errors_are_captured() -> None:
+    manager = JobManager()
+
+    def broken(report):  # noqa: ANN001, ANN202
+        raise RuntimeError("se rompió")
+
+    result = wait_for(manager.submit(broken))
+
+    assert result["status"] == "error"
+    assert result["error"] == "RuntimeError: se rompió"
+
+
+def test_cast_has_characters_and_topics() -> None:
+    cast = load_cast()
+
+    barista = cast.character("barista")
+    assert barista.name == "Leo" and barista.title
+    assert {topic.id for topic in cast.topics} >= {"free", "travel", "food"}
+    assert len({c.id for c in cast.characters}) == len(cast.characters)
+
+
+def test_scenarios_mention_the_character_and_the_mascot() -> None:
+    cast = load_cast()
+
+    character = cast.character_scenario(cast.character("interviewer"))
+    mascot = cast.mascot_scenario(get_language("ca"), cast.topic("food"))
+
+    assert "Grant" in character and "Stay in character" in character
+    assert "Pere" in mascot and "Catalan donkey" in mascot and "food" in mascot

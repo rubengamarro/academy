@@ -9,7 +9,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field, field_validator
 
 from academia.agents.conversation import CEFR_LEVELS
-from academia.game_store import AchievementStatus, Course, Dashboard, Profile
+from academia.game_store import AchievementStatus, Course, Dashboard, Profile, XpGain
 from academia.languages import Language, get_language
 
 
@@ -115,6 +115,29 @@ class AchievementOut(BaseModel):
             description=a.description,
             icon=a.icon,
             unlocked_at=status.unlocked_at,
+        )
+
+
+class XpGainOut(BaseModel):
+    """What the web needs to celebrate: XP, level-ups and new achievements."""
+
+    amount: int
+    course_xp: int
+    leveled_up: bool
+    level_after: int
+    new_achievements: list[AchievementOut]
+
+    @classmethod
+    def of(cls, gain: XpGain) -> "XpGainOut":
+        now = datetime.now()
+        return cls(
+            amount=gain.amount,
+            course_xp=gain.course_xp,
+            leveled_up=gain.leveled_up,
+            level_after=gain.level_after,
+            new_achievements=[
+                AchievementOut.of(AchievementStatus(a, now)) for a in gain.new_achievements
+            ],
         )
 
 
