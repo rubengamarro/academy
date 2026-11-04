@@ -89,6 +89,20 @@ class LLMClient:
                     return dict(block.input)
         raise ValueError(f"The model did not call the {tool['name']!r} tool.")
 
+    def create(
+        self, messages: list[MessageParam], system: str = "", tools: list[ToolParam] | None = None
+    ) -> Message:
+        """One raw call with tools the model MAY use (it decides). Returns the whole message.
+
+        A diferencia de `call_tool`, aquí no forzamos ninguna herramienta: el
+        modelo elige si contesta con texto o pide usar una (stop_reason="tool_use").
+        Es la pieza básica del bucle de agente.
+        """
+        args = self._request_args(messages, system)
+        if tools:
+            args["tools"] = tools
+        return self._client.messages.create(**args)
+
 
 def ask(prompt: str, settings: Settings | None = None, max_tokens: int = 1024) -> str:
     """Send a single user message to the model and return its text reply."""
