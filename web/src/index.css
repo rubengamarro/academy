@@ -1,0 +1,125 @@
+@import "@fontsource/fredoka/500.css";
+@import "@fontsource/fredoka/600.css";
+@import "@fontsource/fredoka/700.css";
+@import "@fontsource-variable/nunito";
+@import "tailwindcss";
+
+/* Paleta propia de la academia (nada de verde Duolingo): cada color tiene
+   tres tonos; el 700 es la "sombra" que da relieve a botones y tarjetas. */
+@theme {
+  --font-display: "Fredoka", "Nunito Variable", system-ui, sans-serif;
+  --font-body: "Nunito Variable", system-ui, sans-serif;
+
+  --color-cream: #fff8ee;
+  --color-ink: #2b2240;
+  --color-ink-soft: #6b6185;
+
+  --color-grape-100: #efe7ff;
+  --color-grape-300: #c4b0ff;
+  --color-grape-500: #8b5cf6;
+  --color-grape-700: #6127c9;
+
+  --color-tangerine-100: #fff0db;
+  --color-tangerine-300: #ffc976;
+  --color-tangerine-500: #ff9f1c;
+  --color-tangerine-700: #cc7400;
+
+  --color-teal-100: #dcf8f5;
+  --color-teal-300: #86e3da;
+  --color-teal-500: #2ec4b6;
+  --color-teal-700: #178f84;
+
+  --color-bubblegum-100: #ffe3ec;
+  --color-bubblegum-300: #ffa6c2;
+  --color-bubblegum-500: #ff5d8f;
+  --color-bubblegum-700: #cc2f62;
+
+  --color-sunny-100: #fff7d1;
+  --color-sunny-300: #ffe680;
+  --color-sunny-500: #ffd23f;
+  --color-sunny-700: #c99700;
+
+  --color-sky-100: #e0ecff;
+  --color-sky-300: #9dc2ff;
+  --color-sky-500: #3a86ff;
+  --color-sky-700: #1d5cc4;
+
+  --color-mint-100: #d6f9ee;
+  --color-mint-500: #06d6a0;
+  --color-mint-700: #03966f;
+
+  --color-coral-100: #ffe1e7;
+  --color-coral-500: #ef476f;
+  --color-coral-700: #b5244a;
+
+  --animate-wiggle: wiggle 0.5s ease-in-out;
+  --animate-float: float 4s ease-in-out infinite;
+}
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-6deg); }
+  75% { transform: rotate(6deg); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+html,
+body {
+  background-color: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+}
+
+/* Fondo con "confeti" suave de puntos de colores. */
+body {
+  background-image:
+    radial-gradient(circle at 12% 18%, rgb(139 92 246 / 0.10) 0 6px, transparent 7px),
+    radial-gradient(circle at 78% 12%, rgb(255 159 28 / 0.12) 0 5px, transparent 6px),
+    radial-gradient(circle at 88% 64%, rgb(46 196 182 / 0.12) 0 7px, transparent 8px),
+    radial-gradient(circle at 24% 82%, rgb(255 93 143 / 0.10) 0 5px, transparent 6px),
+    radial-gradient(circle at 52% 46%, rgb(255 210 63 / 0.14) 0 4px, transparent 5px);
+  background-size: 420px 420px;
+  min-height: 100vh;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+}
+
+/* Botones y tarjetas "con relieve": la sombra sólida de abajo simula el canto. */
+@utility raised {
+  box-shadow: 0 6px 0 var(--raise-color, var(--color-grape-700));
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+}
+
+@utility pressable {
+  &:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+  &:active:not(:disabled) {
+    transform: translateY(5px);
+    box-shadow: 0 1px 0 var(--raise-color, var(--color-grape-700));
+  }
+}
+
+@utility card {
+  background: white;
+  border: 3px solid #efe6d8;
+  border-radius: 1.75rem;
+  box-shadow: 0 6px 0 #efe6d8;
+}
+
+::selection {
+  background: var(--color-sunny-300);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
