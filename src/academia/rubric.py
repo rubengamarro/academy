@@ -71,6 +71,25 @@ class Rubric:
         return "\n".join(lines)
 
 
+@dataclass(frozen=True)
+class ExamTask:
+    """A practice writing task that ships with an exam skill (tasks.toml)."""
+
+    id: str
+    kind: str
+    title: str
+    prompt: str
+
+
+def load_tasks(skill_name: str, library: SkillLibrary | None = None) -> list[ExamTask]:
+    library = library or SkillLibrary()
+    try:
+        data = tomllib.loads(library.resource(skill_name, "tasks.toml"))
+    except FileNotFoundError:
+        return []  # un examen sin enunciados de ejemplo también vale
+    return [ExamTask(**item) for item in data.get("tasks", [])]
+
+
 def exam_skill_names(library: SkillLibrary | None = None) -> list[str]:
     """Names of the skills that contain an exam rubric."""
     library = library or SkillLibrary()

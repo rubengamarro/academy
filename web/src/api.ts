@@ -131,6 +131,46 @@ export type ConversationReport = {
   feedback: { summary: string; strengths: string[]; tips: string[] } | null;
 };
 
+// --- Writing ---------------------------------------------------------------------
+
+export type ExamTask = { id: string; kind: string; title: string; prompt: string };
+
+export type WritingExam = {
+  skill: string;
+  exam: string;
+  word_limit: string;
+  min_words: number;
+  max_words: number;
+  max_score: number;
+  criteria: string[];
+  tasks: ExamTask[];
+};
+
+export type Feedback = { summary: string; strengths: string[]; tips: string[] };
+
+export type LocatedError = ReportError & { start: number; end: number };
+
+export type FreeWritingResult = {
+  text: string;
+  truncated: boolean;
+  errors: LocatedError[];
+  feedback: Feedback | null;
+  xp: XpGain;
+};
+
+export type ExamResult = {
+  exam: string;
+  final_score: number;
+  max_final_score: number;
+  word_count: number;
+  word_limit: string;
+  within_word_limit: boolean;
+  criteria: { code: string; label: string; score: number; max_score: number; comment: string }[];
+  summary: string;
+  improvements: string[];
+  xp: XpGain;
+};
+
 export type Section = "speaking" | "writing" | "practice";
 
 export type TutorAction = { section: Section; label: string; focus: string };
@@ -162,6 +202,12 @@ export const api = {
   startSpeaking: (data: { profile_id: number; language: string; character_id?: string; topic_id?: string }) =>
     post<{ session_id: string; partner: Partner }>("/api/speaking/sessions", data),
   finishSpeaking: (sessionId: string) => post<{ job_id: string }>(`/api/speaking/sessions/${sessionId}/finish`, {}),
+
+  writingExams: (language: string) => request<WritingExam[]>(`/api/writing/exams?language=${language}`),
+  writeFree: (data: { profile_id: number; language: string; text: string }) =>
+    post<{ job_id: string }>("/api/writing/free", data),
+  writeExam: (data: { profile_id: number; language: string; exam: string; task: string; text: string }) =>
+    post<{ job_id: string }>("/api/writing/exam", data),
 
   transcribe: async (audio: Blob, language: string) => {
     const form = new FormData();

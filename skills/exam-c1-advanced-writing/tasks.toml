@@ -1,0 +1,32 @@
+# Enunciados de práctica (redactados para la academia, al estilo del examen).
+
+[[tasks]]
+id = "traffic-essay"
+kind = "Essay"
+title = "Menos tráfico en las ciudades"
+prompt = """Your class has listened to a panel discussion about ways in which city councils could reduce traffic in city centres. You have made the notes below:
+
+Methods to reduce traffic:
+- cheaper public transport
+- charging drivers to enter the centre
+- more cycle lanes
+
+Write an essay discussing TWO of the methods in your notes. Explain which method you think is more effective, giving reasons to support your opinion.
+
+Write your essay in 220-260 words."""
+
+[[tasks]]
+id = "facilities-proposal"
+kind = "Proposal"
+title = "Mejorar tu centro de estudios"
+prompt = """The director of your college wants to improve the facilities for students and has asked for suggestions. Write a proposal in which you describe the facilities that need improving most, explain why, and suggest how the money should be spent.
+
+Write your proposal in 220-260 words."""
+
+[[tasks]]
+id = "book-review"
+kind = "Review"
+title = "Un libro que te cambió"
+prompt = """An international magazine is asking readers to send in reviews of a book that changed the way they think. Write a review describing the book, explaining how it affected your way of thinking and saying whether you would recommend it to other people.
+
+Write your review in 220-260 words."""

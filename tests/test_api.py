@@ -201,6 +201,63 @@ def test_speech_endpoints(client: TestClient) -> None:
     assert audio.headers["content-type"] == "audio/wav" and audio.content == b"RIFFBonjour"
 
 
+def test_writing_exams_by_language(client: TestClient) -> None:
+    english = client.get("/api/writing/exams", params={"language": "en"}).json()
+    french = client.get("/api/writing/exams", params={"language": "fr"}).json()
+
+    assert {e["skill"] for e in english} == {
+        "exam-b2-first-writing",
+        "exam-c1-advanced-writing",
+        "exam-ielts-writing-task2",
+    }
+    assert english[0]["tasks"] and french == []
+
+
+def test_free_writing_job(client: TestClient) -> None:
+    ana = new_profile(client)
+    client.post(f"/api/profiles/{ana}/courses", json={"language": "en"})
+    go = {"original": "go", "correction": "went", "explanation": "x", "category": "verb_tense"}
+    client.app.state.llm = FakeLLM(tool_results=[{"errors": [go]}, {}])  # type: ignore[attr-defined]
+
+    job = client.post(
+        "/api/writing/free",
+        json={"profile_id": ana, "language": "en", "text": "Yesterday I go home."},
+    ).json()
+    result = poll_job(client, job["job_id"])["result"]
+
+    assert result["errors"][0]["start"] == 12 and result["errors"][0]["label"] == "Tiempo verbal"
+    assert result["xp"]["amount"] == 20
+    # Los errores del writing cuentan como puntos débiles (para la gramática).
+    progress = client.get(f"/api/profiles/{ana}/courses/en/dashboard").json()
+    assert progress["xp"] == 20
+
+
+def test_exam_writing_job(client: TestClient) -> None:
+    ana = new_profile(client)
+    client.post(f"/api/profiles/{ana}/courses", json={"language": "en"})
+    criteria = ["content", "communicative_achievement", "organisation", "language"]
+    marks = {c: {"comment": "Bien.", "score": 4} for c in criteria}
+    client.app.state.llm = FakeLLM(tool_results=[{**marks, "summary": "Ok", "improvements": []}])  # type: ignore[attr-defined]
+
+    job = client.post(
+        "/api/writing/exam",
+        json={
+            "profile_id": ana,
+            "language": "en",
+            "exam": "exam-b2-first-writing",
+            "text": "My essay.",
+        },
+    ).json()
+    result = poll_job(client, job["job_id"])["result"]
+    wrong_exam = client.post(
+        "/api/writing/exam",
+        json={"profile_id": ana, "language": "en", "exam": "exam-made-up", "text": "My essay."},
+    )
+
+    assert result["final_score"] == 16 and result["xp"]["amount"] == 40
+    assert wrong_exam.status_code == 400
+
+
 def test_course_validation(client: TestClient) -> None:
     ana = new_profile(client)
 

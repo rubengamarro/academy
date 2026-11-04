@@ -1,0 +1,31 @@
+# Enunciados de práctica (redactados para la academia, al estilo del examen).
+
+[[tasks]]
+id = "free-university"
+kind = "Opinion essay"
+title = "¿Universidad gratis para todos?"
+prompt = """Some people believe that university education should be free for everyone.
+
+To what extent do you agree or disagree?
+
+Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words."""
+
+[[tasks]]
+id = "working-hours"
+kind = "Causes and effects"
+title = "Jornadas cada vez más largas"
+prompt = """In many countries, people are working longer hours than in the past.
+
+What are the causes of this? What effects does it have on individuals and on society?
+
+Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words."""
+
+[[tasks]]
+id = "early-languages"
+kind = "Discussion essay"
+title = "¿Idiomas desde primaria?"
+prompt = """Some people think children should start learning a foreign language at primary school. Others believe it is better to wait until secondary school.
+
+Discuss both views and give your own opinion.
+
+Give reasons for your answer and include any relevant examples from your own knowledge or experience. Write at least 250 words."""

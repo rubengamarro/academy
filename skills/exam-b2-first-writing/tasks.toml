@@ -1,0 +1,39 @@
+# Enunciados de práctica (redactados para la academia, al estilo del examen).
+
+[[tasks]]
+id = "phones-essay"
+kind = "Essay"
+title = "Los jóvenes y el móvil"
+prompt = """In your English class you have been talking about technology. Now your teacher has asked you to write an essay.
+
+"Some people say that young people spend too much time on their phones. Do you agree?"
+
+Notes — write about:
+1. free time
+2. school
+3. ........ (your own idea)
+
+Write your essay in 140-190 words."""
+
+[[tasks]]
+id = "special-place-article"
+kind = "Article"
+title = "Un lugar especial"
+prompt = """You see this announcement in an English-language magazine:
+
+ARTICLES WANTED — A PLACE I LOVE
+Tell us about a place that is special to you. Where is it? Why do you love it? Would you recommend it to other people?
+The best articles will be published next month.
+
+Write your article in 140-190 words."""
+
+[[tasks]]
+id = "series-review"
+kind = "Review"
+title = "Una serie que te enganchó"
+prompt = """You see this notice on a website for English learners:
+
+REVIEWS WANTED
+Write a review of a TV series you have watched recently. Tell us what it is about, what you liked or disliked about it, and who you think would enjoy it.
+
+Write your review in 140-190 words."""
