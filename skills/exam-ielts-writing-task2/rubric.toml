@@ -1,0 +1,47 @@
+# Rúbrica simplificada (redactada para practicar, no es la tabla oficial de IELTS).
+exam = "IELTS Writing Task 2"
+min_words = 250
+max_words = 0  # 0 = sin máximo
+min_score = 0
+max_score = 9
+scoring = "average"  # nota final = media de los criterios, redondeada a 0,5
+
+[[criteria]]
+code = "task_response"
+label = "Respuesta a la tarea"
+description = "Does the essay answer every part of the question with a clear, well-supported position?"
+[criteria.bands]
+9 = "Answers every part of the question fully, with a clear position throughout and well-developed, relevant ideas."
+7 = "Covers all parts of the question with a clear position. Main ideas are supported, though some may be over-general."
+5 = "Only partly answers the question. The position is not always clear and ideas are limited or not well developed."
+3 = "Hardly answers the question. Few ideas, mostly undeveloped or irrelevant."
+
+[[criteria]]
+code = "coherence_cohesion"
+label = "Coherencia y cohesión"
+description = "Is the essay logically organised, with clear paragraphs and natural linking?"
+[criteria.bands]
+9 = "Ideas flow naturally. Paragraphing is skilful and cohesion goes unnoticed."
+7 = "Logical organisation with clear progression. A range of linkers, with some over- or under-use. Each paragraph has a clear central idea."
+5 = "Some organisation, but progression is not always clear. Linkers are inadequate, inaccurate or overused. Paragraphing may be missing or confusing."
+3 = "Ideas are not arranged logically. Very limited and often inaccurate linking."
+
+[[criteria]]
+code = "lexical_resource"
+label = "Riqueza léxica"
+description = "Range, precision and accuracy of vocabulary, including collocations and spelling."
+[criteria.bands]
+9 = "Wide, natural and precise vocabulary. Errors are extremely rare."
+7 = "Enough range to be flexible and precise, with some less common words and an awareness of style and collocation. Occasional errors in word choice or spelling."
+5 = "Limited range, just enough for the task. Noticeable errors in spelling or word formation that may cause some difficulty for the reader."
+3 = "Very limited vocabulary with frequent errors that can distort the meaning."
+
+[[criteria]]
+code = "grammatical_range_accuracy"
+label = "Gramática: variedad y precisión"
+description = "Variety of sentence structures and how accurately they are used."
+[criteria.bands]
+9 = "Wide range of structures used with full flexibility and accuracy. Errors are very rare."
+7 = "A variety of complex structures. Many sentences are error-free, with good control, though a few errors remain."
+5 = "Limited range of structures. Attempts at complex sentences tend to be less accurate than simple ones. Frequent errors, which may cause some difficulty."
+3 = "Very limited structures. Errors are frequent and often get in the way of meaning."

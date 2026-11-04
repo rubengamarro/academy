@@ -10,8 +10,7 @@ from typing import Any, Protocol
 
 from anthropic.types import MessageParam, ToolParam
 
-# Categorías provisionales. En la fase 3 las sustituirá la skill de taxonomía de errores.
-ERROR_CATEGORIES = ("grammar", "vocabulary", "spelling", "word_order", "other")
+from academia.taxonomy import ErrorTaxonomy, load_error_taxonomy
 
 
 class ToolModel(Protocol):
@@ -41,7 +40,7 @@ class Feedback:
     tips: tuple[str, ...]
 
 
-def _report_errors_tool(native_language: str) -> ToolParam:
+def _report_errors_tool(native_language: str, categories: list[str]) -> ToolParam:
     return {
         "name": "report_errors",
         "description": "Report every mistake found in the student's message.",
@@ -71,7 +70,7 @@ def _report_errors_tool(native_language: str) -> ToolParam:
                                 "type": "string",
                                 "description": f"One short sentence written in {native_language}.",
                             },
-                            "category": {"type": "string", "enum": list(ERROR_CATEGORIES)},
+                            "category": {"type": "string", "enum": categories},
                         },
                         "required": ["original", "correction", "explanation", "category"],
                     },
@@ -118,11 +117,14 @@ class AnalystAgent:
         language: str = "English",
         level: str = "B1",
         native_language: str = "Spanish",
+        taxonomy: ErrorTaxonomy | None = None,
     ) -> None:
         self.llm = llm
         self.language = language
         self.level = level
         self.native_language = native_language
+        # La skill de taxonomía aporta las categorías y cómo usarlas.
+        self.taxonomy = taxonomy or load_error_taxonomy()
 
     def analyze(self, student_text: str, tutor_context: str = "") -> list[LanguageError]:
         """Return the mistakes found in one student message."""
@@ -132,23 +134,24 @@ class AnalystAgent:
 Report the student's mistakes with the report_errors tool:
 - One item per mistake. Never group several mistakes into one item.
 - "original" contains only the wrong words, copied exactly from the message.
-- Only report real mistakes in grammar, vocabulary, spelling or word order. Ignore capital
-  letters, punctuation and style.
+- Ignore capital letters, punctuation and style.
 - Many messages are completely correct. Only report something if a native speaker would
   clearly say it is wrong. When in doubt, do not report it.
 - Write every "explanation" in {self.native_language}.
 - First decide "message_is_correct". If it is true, "errors" must be [].
 - ALWAYS answer by calling report_errors, also when the message is correct.
-  Never answer with plain text."""
+  Never answer with plain text.
+
+{self.taxonomy.to_prompt()}"""
         prompt = f'Student wrote: "{student_text}"'
         if tutor_context:
             prompt = f'Tutor said: "{tutor_context}"\n{prompt}'
         result = self.llm.call_tool(
             [{"role": "user", "content": prompt}],
-            _report_errors_tool(self.native_language),
+            _report_errors_tool(self.native_language, self.taxonomy.codes),
             system=system,
         )
-        return _parse_errors(result)
+        return _parse_errors(result, self.taxonomy)
 
     def give_feedback(self, student_messages: list[str], errors: list[LanguageError]) -> Feedback:
         """Write overall feedback for the whole session."""
@@ -178,7 +181,7 @@ pronunciation, accent or speaking."""
         )
 
 
-def _parse_errors(result: dict[str, Any]) -> list[LanguageError]:
+def _parse_errors(result: dict[str, Any], taxonomy: ErrorTaxonomy) -> list[LanguageError]:
     """Turn the tool input into `LanguageError`s, skipping anything malformed.
 
     Un modelo pequeño no siempre respeta el esquema al 100 %, así que
@@ -195,13 +198,12 @@ def _parse_errors(result: dict[str, Any]) -> list[LanguageError]:
         correction = str(item.get("correction", "")).strip()
         if not original or not correction or original == correction:
             continue
-        category = str(item.get("category", "other")).strip().lower()
         errors.append(
             LanguageError(
                 original=original,
                 correction=correction,
                 explanation=str(item.get("explanation", "")).strip(),
-                category=category if category in ERROR_CATEGORIES else "other",
+                category=taxonomy.normalize(str(item.get("category", ""))),
             )
         )
     return errors

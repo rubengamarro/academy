@@ -3,9 +3,10 @@
 from fakes import FakeLLM
 
 from academia.agents.analyst import AnalystAgent, LanguageError
+from academia.taxonomy import ErrorCategory, ErrorTaxonomy
 
 
-def error_item(original: str, correction: str, category: str = "grammar") -> dict[str, str]:
+def error_item(original: str, correction: str, category: str = "verb_tense") -> dict[str, str]:
     return {
         "original": original,
         "correction": correction,
@@ -19,7 +20,26 @@ def test_analyze_returns_parsed_errors() -> None:
 
     errors = AnalystAgent(llm).analyze("Yesterday I go to the beach.")
 
-    assert errors == [LanguageError("go", "went", "Explicación.", "grammar")]
+    assert errors == [LanguageError("go", "went", "Explicación.", "verb_tense")]
+
+
+def test_categories_come_from_the_taxonomy_skill() -> None:
+    taxonomy = ErrorTaxonomy(
+        instructions="Classify carefully.",
+        categories=(
+            ErrorCategory("tense", "Tiempo", "Wrong tense.", ("I go -> I went",)),
+            ErrorCategory("other", "Otros", "Anything else.", ()),
+        ),
+    )
+    llm = FakeLLM(tool_results=[{"errors": [error_item("go", "went", category="tense")]}])
+
+    errors = AnalystAgent(llm, taxonomy=taxonomy).analyze("I go")
+
+    _, tool, system = llm.tool_calls[0]
+    category_schema = tool["input_schema"]["properties"]["errors"]["items"]["properties"]
+    assert category_schema["category"]["enum"] == ["tense", "other"]
+    assert "Classify carefully." in system and "I go -> I went" in system
+    assert errors[0].category == "tense"
 
 
 def test_analyze_forces_the_report_errors_tool_and_sends_context() -> None:

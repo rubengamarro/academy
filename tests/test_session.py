@@ -45,6 +45,7 @@ def test_finish_analyzes_every_message_and_adds_feedback() -> None:
     report = session.finish(on_progress=lambda n, total: progress.append((n, total)))
 
     assert progress == [(1, 2), (2, 2)]
+    assert report.category_labels["verb_tense"] == "Tiempo verbal"  # de la skill
     assert [len(a.errors) for a in report.analyses] == [1, 0]
     assert report.feedback is not None and report.feedback.summary == "Bien."
     # 2 análisis + 1 feedback = 3 llamadas al analista

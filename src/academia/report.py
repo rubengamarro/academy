@@ -1,20 +1,12 @@
 """End-of-session report: data, Markdown rendering and saving to disk."""
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
 from academia.agents.analyst import Feedback, LanguageError
-
-# Nombres en español para mostrar las categorías en el informe.
-CATEGORY_LABELS = {
-    "grammar": "Gramática",
-    "vocabulary": "Vocabulario",
-    "spelling": "Ortografía",
-    "word_order": "Orden de palabras",
-    "other": "Otros",
-}
+from academia.agents.examiner import WritingEvaluation
 
 
 @dataclass(frozen=True)
@@ -36,6 +28,8 @@ class SessionReport:
     finished_at: datetime
     analyses: tuple[MessageAnalysis, ...]
     feedback: Feedback | None
+    # code -> nombre para el alumno (viene de la skill de taxonomía)
+    category_labels: dict[str, str] = field(default_factory=dict)
 
     @property
     def total_messages(self) -> int:
@@ -69,7 +63,7 @@ def render_markdown(report: SessionReport) -> str:
     if report.errors_by_category:
         lines += ["", "## Errores por tipo", ""]
         lines += [
-            f"- {CATEGORY_LABELS.get(category, category)}: {count}"
+            f"- {report.category_labels.get(category, category)}: {count}"
             for category, count in report.errors_by_category.items()
         ]
 
@@ -95,7 +89,37 @@ def _bullet_section(title: str, items: tuple[str, ...]) -> list[str]:
 
 def save_report(report: SessionReport, directory: Path = Path("reports")) -> Path:
     """Write the report as a Markdown file and return its path."""
+    filename = f"{report.started_at:%Y-%m-%d_%H%M%S}_{report.language.lower()}.md"
+    return save_markdown(render_markdown(report), filename, directory)
+
+
+def save_markdown(content: str, filename: str, directory: Path = Path("reports")) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"{report.started_at:%Y-%m-%d_%H%M%S}_{report.language.lower()}.md"
-    path.write_text(render_markdown(report), encoding="utf-8")
+    path = directory / filename
+    path.write_text(content, encoding="utf-8")
     return path
+
+
+def render_evaluation(evaluation: WritingEvaluation) -> str:
+    """Turn a writing evaluation into Markdown."""
+    final = f"{evaluation.final_score:g}/{evaluation.max_final_score:g}"
+    words = f"{evaluation.word_count} palabras (requerido: {evaluation.word_limit})"
+    if not evaluation.within_word_limit:
+        words += " ⚠ fuera del límite"
+    lines = [
+        f"# Corrección — {evaluation.exam}",
+        "",
+        f"**Nota: {final}** · {words}",
+        "",
+        "## Criterios",
+        "",
+    ]
+    for criterion in evaluation.criteria:
+        lines.append(
+            f"- **{criterion.label}: {criterion.score}/{criterion.max_score}** — "
+            f"{criterion.comment}"
+        )
+    if evaluation.summary:
+        lines += ["", "## Valoración general", "", evaluation.summary]
+    lines += _bullet_section("Para mejorar", evaluation.improvements)
+    return "\n".join(lines) + "\n"

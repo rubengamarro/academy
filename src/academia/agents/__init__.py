@@ -2,5 +2,6 @@
 
 from academia.agents.analyst import AnalystAgent
 from academia.agents.conversation import ConversationAgent
+from academia.agents.examiner import ExaminerAgent
 
-__all__ = ["AnalystAgent", "ConversationAgent"]
+__all__ = ["AnalystAgent", "ConversationAgent", "ExaminerAgent"]

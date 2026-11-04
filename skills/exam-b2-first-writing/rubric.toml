@@ -1,0 +1,47 @@
+# Rúbrica simplificada (redactada para practicar, no es la oficial de Cambridge).
+exam = "Cambridge B2 First — Writing"
+min_words = 140
+max_words = 190
+min_score = 0
+max_score = 5
+scoring = "sum"  # nota final = suma de los criterios (máx. 20)
+
+[[criteria]]
+code = "content"
+label = "Contenido"
+description = "Does the text do what the task asks? Is everything relevant and is the reader fully informed?"
+[criteria.bands]
+5 = "Every part of the task is covered and all content is relevant. The reader gets all the information they need."
+3 = "Small omissions or some content that is not quite relevant. The reader is informed on the whole."
+1 = "Parts of the task are missing or misunderstood. The reader is only partly informed."
+0 = "The content has nothing to do with the task."
+
+[[criteria]]
+code = "communicative_achievement"
+label = "Logro comunicativo"
+description = "Does the text fit the task type (tone, register, format) and keep the reader's attention?"
+[criteria.bands]
+5 = "The style and register fit the task type well. Both simple and more complex ideas come across clearly and hold the reader's attention."
+3 = "The text follows the conventions of the task type reasonably well and communicates simple ideas clearly."
+1 = "Some attempt to follow the task type, but the tone or format is often inappropriate. Only simple ideas get through."
+0 = "The text does not work as the requested type of text."
+
+[[criteria]]
+code = "organisation"
+label = "Organización"
+description = "Is the text well structured, with paragraphs and a variety of linking words?"
+[criteria.bands]
+5 = "Clear structure and paragraphing. Ideas are connected with a good variety of linkers and referencing words."
+3 = "Generally well organised. Uses some different linkers, perhaps a bit mechanically."
+1 = "Ideas are joined mostly with very basic linkers (and, but, because). Structure is weak."
+0 = "No recognisable organisation."
+
+[[criteria]]
+code = "language"
+label = "Uso de la lengua"
+description = "Range and accuracy of vocabulary and grammar."
+[criteria.bands]
+5 = "Good range of vocabulary, including some less common words, used appropriately. Simple and complex grammar used with good control. Occasional errors do not get in the way."
+3 = "Everyday vocabulary used appropriately, with some attempts at less common words. Simple and some complex grammar with fair control. Errors do not stop the reader understanding."
+1 = "Basic vocabulary and simple grammar, with noticeable errors. The meaning can still usually be worked out."
+0 = "Errors make the text very hard to understand."

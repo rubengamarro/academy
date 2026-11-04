@@ -1,0 +1,59 @@
+# Categorías de errores. `code` es lo que usa el modelo; `label` es lo que ve el alumno.
+# Para añadir una categoría basta con añadir un bloque [[categories]].
+
+[[categories]]
+code = "verb_tense"
+label = "Tiempo verbal"
+description = "The verb is in the wrong tense for the time the student is talking about."
+examples = [
+    "Yesterday I go to the beach -> Yesterday I went to the beach",
+    "I live here since 2020 -> I have lived here since 2020",
+]
+
+[[categories]]
+code = "subject_verb_agreement"
+label = "Concordancia sujeto-verbo"
+description = "The verb does not agree with its subject in person or number."
+examples = ["The water were cold -> The water was cold", "She go to work -> She goes to work"]
+
+[[categories]]
+code = "noun_number"
+label = "Singular y plural"
+description = "A noun is singular when it should be plural, or the other way round."
+examples = ["every days -> every day", "two child -> two children"]
+
+[[categories]]
+code = "article"
+label = "Artículos"
+description = "An article (a, an, the) is missing, extra or the wrong one."
+examples = ["I like the pizza (in general) -> I like pizza", "She is teacher -> She is a teacher"]
+
+[[categories]]
+code = "preposition"
+label = "Preposiciones"
+description = "A preposition is missing, extra or the wrong one."
+examples = ["It depends of you -> It depends on you", "I arrived to London -> I arrived in London"]
+
+[[categories]]
+code = "word_order"
+label = "Orden de palabras"
+description = "The words are correct but in the wrong order."
+examples = ["I like very much pizza -> I like pizza very much", "Always I am late -> I am always late"]
+
+[[categories]]
+code = "vocabulary"
+label = "Vocabulario"
+description = "The wrong word is used: false friends, confused words or words that don't exist."
+examples = ["I'm very constipated (meaning a cold) -> I have a cold", "make a question -> ask a question"]
+
+[[categories]]
+code = "spelling"
+label = "Ortografía"
+description = "The right word is used but it is spelled wrong."
+examples = ["recieve -> receive", "begining -> beginning"]
+
+[[categories]]
+code = "other"
+label = "Otros"
+description = "Any other mistake that does not fit the categories above."
+examples = []

@@ -1,0 +1,47 @@
+# Rúbrica simplificada (redactada para practicar, no es la oficial de Cambridge).
+exam = "Cambridge C1 Advanced — Writing"
+min_words = 220
+max_words = 260
+min_score = 0
+max_score = 5
+scoring = "sum"  # nota final = suma de los criterios (máx. 20)
+
+[[criteria]]
+code = "content"
+label = "Contenido"
+description = "Does the text fully develop every point of the task, with relevant content?"
+[criteria.bands]
+5 = "Every part of the task is developed in depth and all content is relevant. The reader is fully informed."
+3 = "All parts are addressed, though some are developed only briefly. Minor irrelevance."
+1 = "Some parts are missing or only mentioned. The reader is partly informed."
+0 = "The content has nothing to do with the task."
+
+[[criteria]]
+code = "communicative_achievement"
+label = "Logro comunicativo"
+description = "Is the register and style right for the reader, and are complex ideas communicated effectively?"
+[criteria.bands]
+5 = "The conventions of the task type are used flexibly. Complex ideas are communicated effectively and the tone suits the reader throughout."
+3 = "The conventions of the task type are used appropriately and both straightforward and some complex ideas come across."
+1 = "The text mostly follows the task type, but the register slips and only straightforward ideas get through."
+0 = "The text does not work as the requested type of text."
+
+[[criteria]]
+code = "organisation"
+label = "Organización"
+description = "Is the text coherent, with sophisticated cohesion and organisational patterns?"
+[criteria.bands]
+5 = "The text is organised to great effect, using a wide range of cohesive devices and organisational patterns naturally."
+3 = "Well organised and coherent, with a variety of cohesive devices used to generally good effect."
+1 = "Generally organised, but linking relies on a limited range of devices."
+0 = "No recognisable organisation."
+
+[[criteria]]
+code = "language"
+label = "Uso de la lengua"
+description = "Range, precision and control of vocabulary and grammar."
+[criteria.bands]
+5 = "Wide range of vocabulary, including less common words and expressions, used precisely. Wide range of grammar used with full control and flexibility. Errors are rare."
+3 = "Good range of vocabulary, including some less common words. Simple and complex grammar with good control. Occasional errors do not get in the way."
+1 = "Everyday vocabulary, sometimes overused. Mostly simple grammar with errors that are noticeable but do not block meaning."
+0 = "Errors make the text very hard to understand."

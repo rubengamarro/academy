@@ -75,6 +75,7 @@ class TutoringSession:
             finished_at=datetime.now(),
             analyses=tuple(analyses),
             feedback=feedback,
+            category_labels=self.analyst.taxonomy.labels,
         )
 
     def _analyze(self, turn: Turn) -> MessageAnalysis:
