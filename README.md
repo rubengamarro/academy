@@ -20,6 +20,25 @@ copy .env.example .env          # Linux/Mac: cp .env.example .env
 python scripts/check_llm.py
 ```
 
+## Empezar aquí: el tutor jefe
+
+```bash
+python scripts/start.py --language English --level B1
+python scripts/start.py --voice          # las conversaciones serán por voz
+```
+
+El **tutor jefe (orquestador)** te habla en español, mira tu progreso y decide qué actividad
+lanzar: conversación, ejercicios de gramática o corrección de un writing. Pídeselo con tus
+palabras ("¿qué me recomiendas?", "quiero 3 ejercicios de artículos", "corrígeme
+examples/b2_essay.txt para el B2"). En pantalla verás cada herramienta que usa (🔧). Dentro de
+una actividad, `/salir` te devuelve con el tutor jefe; fuera, termina la sesión.
+
+Cómo funciona: es un **bucle de agente**. El modelo recibe la conversación y la lista de
+herramientas; si pide una, el código la ejecuta y le devuelve el resultado, y repite hasta que
+responde con texto (máximo 6 pasos). Las herramientas están en `src/academia/tools.py`.
+
+Cada actividad también se puede lanzar directamente con su script, como se explica abajo.
+
 ## Conversar con el tutor
 
 ```bash
