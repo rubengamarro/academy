@@ -171,6 +171,46 @@ export type ExamResult = {
   xp: XpGain;
 };
 
+// --- Exámenes y ejercicios ---------------------------------------------------------
+
+export type GrammarCategory = {
+  code: string;
+  label: string;
+  description: string;
+  examples: string[];
+  errors: number;
+  correct: number;
+  total: number;
+};
+
+export type GrammarExercise = { sentence: string; options: string[]; answer: string; explanation: string };
+
+export type GrammarSet = {
+  category: string;
+  label: string;
+  based_on_your_mistakes: number;
+  exercises: GrammarExercise[];
+};
+
+export type GrammarAnswer = { sentence: string; correct_answer: string; given_answer: string; is_correct: boolean };
+
+export type MockExam = {
+  exam_id: number;
+  level: string;
+  use_of_language: { id: string; sentence: string; options: string[] }[];
+  reading: { title: string; text: string; questions: { id: string; question: string; options: string[] }[] };
+  writing: { mode: "exam" | "free"; skill: string | null; title: string; prompt: string };
+};
+
+export type ExamGrade = {
+  score: number;
+  max_score: number;
+  results: { id: string; given: string; answer: string; correct: boolean; explanation: string }[];
+  xp: XpGain;
+};
+
+export type ExamHistoryItem = { id: number; level: string; created_at: string; score: number; max_score: number };
+
 export type Section = "speaking" | "writing" | "practice";
 
 export type TutorAction = { section: Section; label: string; focus: string };
@@ -208,6 +248,21 @@ export const api = {
     post<{ job_id: string }>("/api/writing/free", data),
   writeExam: (data: { profile_id: number; language: string; exam: string; task: string; text: string }) =>
     post<{ job_id: string }>("/api/writing/exam", data),
+
+  grammarCategories: (profileId: number, language: string) =>
+    request<{ recommended: string | null; categories: GrammarCategory[] }>(
+      `/api/practice/categories?profile_id=${profileId}&language=${language}`,
+    ),
+  startGrammar: (data: { profile_id: number; language: string; category: string | null; count: number }) =>
+    post<{ job_id: string }>("/api/practice/grammar", data),
+  saveGrammar: (data: { profile_id: number; language: string; category: string; answers: GrammarAnswer[] }) =>
+    post<XpGain>("/api/practice/grammar/results", data),
+  createExam: (data: { profile_id: number; language: string; level: string }) =>
+    post<{ job_id: string }>("/api/practice/exams", data),
+  submitExam: (examId: number, answers: Record<string, string>) =>
+    post<ExamGrade>(`/api/practice/exams/${examId}/submit`, { answers }),
+  examHistory: (profileId: number, language: string) =>
+    request<ExamHistoryItem[]>(`/api/practice/exams?profile_id=${profileId}&language=${language}`),
 
   transcribe: async (audio: Blob, language: string) => {
     const form = new FormData();

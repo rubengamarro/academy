@@ -50,7 +50,7 @@ class Exercise:
         return option == self.answer
 
 
-def _exercises_tool(native_language: str) -> ToolParam:
+def exercises_tool(native_language: str) -> ToolParam:
     return {
         "name": "create_exercises",
         "description": "Create multiple-choice gap-fill grammar exercises.",
@@ -157,10 +157,10 @@ Rules:
 
         result = self.llm.call_tool(
             [{"role": "user", "content": prompt}],
-            _exercises_tool(self.native_language),
+            exercises_tool(self.native_language),
             system=system,
         )
-        exercises = _parse_exercises(result, self.rng)[:count]
+        exercises = parse_exercises(result, self.rng)[:count]
         if not exercises:
             raise ValueError("The model did not create any valid exercise.")
         return exercises
@@ -171,14 +171,16 @@ def _normalize(text: str) -> str:
     return " ".join(text.lower().split()).rstrip(".!?")
 
 
-def _parse_exercises(result: dict[str, Any], rng: random.Random) -> list[Exercise]:
-    """Validate the exercises; drop the broken ones and shuffle the options.
+def parse_exercises(
+    result: dict[str, Any], rng: random.Random, key: str = "exercises"
+) -> list[Exercise]:
+    """Validate gap-fill exercises; drop the broken ones and shuffle the options.
 
     Barajamos en el código porque los modelos suelen poner la respuesta
-    correcta siempre en la primera posición.
+    correcta siempre en la primera posición. Lo reutiliza el simulacro de examen.
     """
     exercises: list[Exercise] = []
-    items = result.get("exercises")
+    items = result.get(key)
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict):
             continue

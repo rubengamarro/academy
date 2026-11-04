@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 from types import TracebackType
+from typing import Any
 
 from academia.agents.analyst import LanguageError
 from academia.agents.examiner import WritingEvaluation
@@ -99,6 +100,18 @@ CREATE TABLE IF NOT EXISTS xp_events (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS mock_exams (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id   INTEGER REFERENCES profiles(id) ON DELETE CASCADE,
+    language     TEXT NOT NULL,
+    level        TEXT NOT NULL,
+    created_at   TEXT NOT NULL,
+    content_json TEXT NOT NULL,  -- preguntas Y respuestas (las respuestas no salen a la web)
+    score        INTEGER,
+    max_score    INTEGER,
+    submitted_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS achievements (
     profile_id  INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     code        TEXT NOT NULL,
@@ -150,7 +163,10 @@ class Database:
     def __init__(self, path: str | Path) -> None:
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self.connection = sqlite3.connect(path)
+        # check_same_thread=False: FastAPI puede abrir la conexión en un hilo (la
+        # dependencia) y usarla en otro (la ruta). Es seguro porque cada petición
+        # tiene su propia conexión y nunca la usan dos hilos a la vez.
+        self.connection = sqlite3.connect(path, check_same_thread=False)
         self.connection.row_factory = sqlite3.Row  # filas accesibles por nombre de columna
         self.connection.execute("PRAGMA foreign_keys = ON")
         # Crear las tablas si no existen: así la primera ejecución "instala" la base.
@@ -277,6 +293,41 @@ class Database:
                     for a in attempts
                 ],
             )
+
+    # --- Simulacros de examen -------------------------------------------------------
+
+    def save_mock_exam(
+        self, profile_id: int | None, language: str, level: str, content: dict[str, Any]
+    ) -> int:
+        with self.connection:
+            cursor = self.connection.execute(
+                "INSERT INTO mock_exams (profile_id, language, level, created_at, content_json)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (profile_id, language, level, datetime.now().isoformat(), json.dumps(content)),
+            )
+        return int(cursor.lastrowid or 0)
+
+    def get_mock_exam(self, exam_id: int) -> sqlite3.Row | None:
+        return self.connection.execute(
+            "SELECT * FROM mock_exams WHERE id = ?", (exam_id,)
+        ).fetchone()
+
+    def submit_mock_exam(self, exam_id: int, score: int, max_score: int) -> None:
+        with self.connection:
+            self.connection.execute(
+                "UPDATE mock_exams SET score = ?, max_score = ?, submitted_at = ? WHERE id = ?",
+                (score, max_score, datetime.now().isoformat(), exam_id),
+            )
+
+    def mock_exam_history(
+        self, profile_id: int, language: str, limit: int = 10
+    ) -> list[sqlite3.Row]:
+        return self.connection.execute(
+            "SELECT id, level, created_at, score, max_score, submitted_at FROM mock_exams"
+            " WHERE profile_id = ? AND lower(language) = lower(?) AND submitted_at IS NOT NULL"
+            " ORDER BY id DESC LIMIT ?",
+            (profile_id, language, limit),
+        ).fetchall()
 
     # --- Consultar -----------------------------------------------------------------
     # Comparamos el idioma con lower() para que "English" y "english" sean lo mismo.

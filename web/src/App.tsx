@@ -1,9 +1,9 @@
 import { BrowserRouter, Route, Routes } from "react-router";
 import { CelebrationProvider } from "./components/Celebrations";
-import { ComingSoon } from "./pages/ComingSoon";
 import { CourseHome } from "./pages/CourseHome";
 import { CourseLayout } from "./pages/CourseLayout";
 import { CoursesPage } from "./pages/CoursesPage";
+import { PracticePage } from "./pages/practice/PracticePage";
 import { ProfilesPage } from "./pages/ProfilesPage";
 import { SpeakingChat } from "./pages/speaking/SpeakingChat";
 import { SpeakingMenu } from "./pages/speaking/SpeakingMenu";
@@ -25,7 +25,7 @@ export function App() {
             <Route path="speaking" element={<SpeakingMenu />} />
             <Route path="speaking/chat/:sessionId" element={<SpeakingChat />} />
             <Route path="writing" element={<WritingPage />} />
-            <Route path="practice" element={<ComingSoon title="Exámenes y ejercicios" />} />
+            <Route path="practice" element={<PracticePage />} />
           </Route>
         </Routes>
       </BrowserRouter>

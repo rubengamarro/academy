@@ -16,6 +16,7 @@ XP_REWARDS = {
     "conversation_message": 10,  # por cada mensaje que escribes o dices en speaking
     "grammar_correct": 10,  # por cada ejercicio de gramática acertado
     "grammar_attempt": 2,  # por intentarlo, aunque falles
+    "grammar_round": 0,  # la web da 10 por acierto + 2 por intento (se pasa `amount`)
     "writing_free": 20,  # por corregir un texto libre
     "writing_exam": 40,  # por un writing de examen
     "exam_completed": 60,  # por terminar un simulacro

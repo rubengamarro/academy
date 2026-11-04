@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 
 from academia.api.jobs import JobManager
 from academia.api.memory import MemoryStore
-from academia.api.routes import jobs, meta, profiles, speaking, speech, tutor, writing
+from academia.api.routes import jobs, meta, practice, profiles, speaking, speech, tutor, writing
 from academia.api.tutor import TutorSessions
 from academia.api.voice_service import VoiceService
 from academia.config import Settings, load_settings
@@ -60,5 +60,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(speaking.router)
     app.include_router(speech.router)
     app.include_router(writing.router)
+    app.include_router(practice.router)
     app.include_router(jobs.router)
     return app

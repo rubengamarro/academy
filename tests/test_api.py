@@ -258,6 +258,118 @@ def test_exam_writing_job(client: TestClient) -> None:
     assert wrong_exam.status_code == 400
 
 
+def test_practice_categories_show_weak_points(client: TestClient) -> None:
+    ana = new_profile(client)
+    client.post(f"/api/profiles/{ana}/courses", json={"language": "en"})
+
+    data = client.get(
+        "/api/practice/categories", params={"profile_id": ana, "language": "en"}
+    ).json()
+
+    codes = [c["code"] for c in data["categories"]]
+    assert "verb_tense" in codes and "other" not in codes
+    assert data["recommended"] is None  # aún no hay errores
+
+
+def test_grammar_exercises_and_results(client: TestClient) -> None:
+    ana = new_profile(client)
+    client.post(f"/api/profiles/{ana}/courses", json={"language": "en"})
+    item = {
+        "full_sentence": "I went.",
+        "sentence": "I ___.",
+        "options": ["went", "go"],
+        "answer": "went",
+        "explanation": "x",
+    }
+    client.app.state.llm = FakeLLM(tool_results=[{"exercises": [item] * 3}])  # type: ignore[attr-defined]
+
+    job = client.post(
+        "/api/practice/grammar",
+        json={"profile_id": ana, "language": "en", "category": "verb_tense"},
+    ).json()
+    created = poll_job(client, job["job_id"])["result"]
+    answers = [
+        {
+            "sentence": "I ___.",
+            "correct_answer": "went",
+            "given_answer": "went",
+            "is_correct": True,
+        },
+        {"sentence": "I ___.", "correct_answer": "went", "given_answer": "go", "is_correct": False},
+    ]
+    gain = client.post(
+        "/api/practice/grammar/results",
+        json={"profile_id": ana, "language": "en", "category": "verb_tense", "answers": answers},
+    ).json()
+
+    assert created["label"] == "Tiempo verbal" and len(created["exercises"]) == 3
+    assert gain["amount"] == 14  # 1 acierto x 10 + 2 intentos x 2
+    stats = client.get(
+        "/api/practice/categories", params={"profile_id": ana, "language": "en"}
+    ).json()
+    tense = next(c for c in stats["categories"] if c["code"] == "verb_tense")
+    assert (tense["correct"], tense["total"]) == (1, 2)
+
+
+def test_mock_exam_hides_answers_and_grades_on_the_server(client: TestClient) -> None:
+    ana = new_profile(client)
+    client.post(f"/api/profiles/{ana}/courses", json={"language": "en", "level": "B2"})
+    q = {
+        "full_sentence": "I have been.",
+        "sentence": "I have ___.",
+        "options": ["be", "been", "being", "was"],
+        "answer": "been",
+        "explanation": "x",
+    }
+    reading = {
+        "title": "Story",
+        "text": "word " * 100,
+        "questions": [
+            {"question": "Q?", "options": ["a", "b", "c", "d"], "answer": "a", "explanation": "y"}
+        ]
+        * 2,
+    }
+    client.app.state.llm = FakeLLM(tool_results=[{"exercises": [q] * 4}, reading])  # type: ignore[attr-defined]
+
+    job = client.post("/api/practice/exams", json={"profile_id": ana, "language": "en"}).json()
+    exam = poll_job(client, job["job_id"])["result"]
+    answers = {question["id"]: "been" for question in exam["use_of_language"]}
+    answers["r1"] = "a"
+    graded = client.post(
+        f"/api/practice/exams/{exam['exam_id']}/submit", json={"answers": answers}
+    ).json()
+    again = client.post(f"/api/practice/exams/{exam['exam_id']}/submit", json={"answers": answers})
+    history = client.get("/api/practice/exams", params={"profile_id": ana, "language": "en"}).json()
+
+    assert (
+        "answer" not in exam["use_of_language"][0]
+        and "answer" not in exam["reading"]["questions"][0]
+    )
+    assert exam["writing"]["mode"] == "exam" and exam["writing"]["skill"] == "exam-b2-first-writing"
+    assert (graded["score"], graded["max_score"]) == (5, 6)
+    assert graded["xp"]["amount"] == 60
+    assert again.status_code == 409
+    assert history[0]["score"] == 5
+
+
+def test_parallel_requests_do_not_share_sqlite_threads(client: TestClient) -> None:
+    # La web pide dashboard, categorías e historial a la vez: no debe romper SQLite.
+    from concurrent.futures import ThreadPoolExecutor
+
+    ana = new_profile(client)
+    client.post(f"/api/profiles/{ana}/courses", json={"language": "en"})
+    urls = [
+        f"/api/profiles/{ana}/courses/en/dashboard",
+        f"/api/practice/categories?profile_id={ana}&language=en",
+        f"/api/practice/exams?profile_id={ana}&language=en",
+    ] * 5
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        statuses = list(pool.map(lambda url: client.get(url).status_code, urls))
+
+    assert set(statuses) == {200}
+
+
 def test_course_validation(client: TestClient) -> None:
     ana = new_profile(client)
 
