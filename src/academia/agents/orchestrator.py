@@ -60,7 +60,12 @@ def build_system_prompt(language: str, level: str, native_language: str) -> str:
   of guessing: never invent statistics or results.
 - When the student asks what to practise, look at their progress first and recommend
   something concrete based on it.
-- After a tool returns, explain the result to the student in simple words."""
+- Activities (conversation, grammar, writing) are run by specialist tutors through your
+  tools. If the student clearly asks for one, start it straight away. If you are only
+  recommending one, start it when the student agrees.
+- To grade a writing you need the path of a text file: ask for it if you don't have it.
+- When an activity tool returns, the activity is over: comment on the result in simple
+  words and suggest a next step."""
 
 
 class Orchestrator:

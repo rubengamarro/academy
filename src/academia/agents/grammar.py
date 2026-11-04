@@ -30,15 +30,20 @@ class Exercise:
     explanation: str
 
     def resolve(self, given: str) -> str | None:
-        """Turn what the student typed (letter, number or text) into an option."""
-        given = given.strip().lower().rstrip(").")
-        if len(given) == 1 and given in OPTION_LETTERS[: len(self.options)]:
-            return self.options[OPTION_LETTERS.index(given)]
-        if given.isdigit() and 1 <= int(given) <= len(self.options):
-            return self.options[int(given) - 1]
+        """Turn what the student typed (text, number or letter) into an option.
+
+        Primero el texto exacto: en un ejercicio de artículos las opciones pueden
+        ser "a" y "an", y escribir "a" debe significar la palabra, no la opción a).
+        """
+        given = given.strip().lower()
         for option in self.options:
             if option.lower() == given:
                 return option
+        given = given.rstrip(").")
+        if given.isdigit() and 1 <= int(given) <= len(self.options):
+            return self.options[int(given) - 1]
+        if len(given) == 1 and given in OPTION_LETTERS[: len(self.options)]:
+            return self.options[OPTION_LETTERS.index(given)]
         return None
 
     def is_correct(self, option: str) -> bool:

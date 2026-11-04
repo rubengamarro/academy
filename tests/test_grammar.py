@@ -102,6 +102,14 @@ def test_resolve_accepts_letter_number_or_text(given: str, expected: str | None)
     assert exercise.resolve(given) == expected
 
 
+def test_resolve_prefers_the_option_text_over_a_letter() -> None:
+    # Ejercicio de artículos: escribir "a" es la palabra "a", no la primera opción.
+    exercise = Exercise("___ egg.", ("an", "a", "the"), "an", "")
+
+    assert exercise.resolve("a") == "a"
+    assert exercise.resolve("1") == "an"
+
+
 def test_is_correct() -> None:
     exercise = Exercise("I ___ home.", ("went", "go"), "went", "")
 

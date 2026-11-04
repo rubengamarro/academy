@@ -5,7 +5,7 @@ import sqlite3
 import anthropic
 
 from academia.activities.terminal import read_line
-from academia.agents.grammar import OPTION_LETTERS, Exercise, GrammarAgent
+from academia.agents.grammar import Exercise, GrammarAgent
 from academia.db import Database, GrammarAttempt
 
 DEFAULT_CATEGORY = "verb_tense"
@@ -26,8 +26,9 @@ def choose_category(db: Database, language: str, category: str | None = None) ->
 def ask(exercise: Exercise, number: int, total: int) -> str | None:
     """Show one exercise and read a valid option. None if the student quits."""
     print(f"\n{number}/{total}. {exercise.sentence}")
-    for letter, option in zip(OPTION_LETTERS, exercise.options, strict=False):
-        print(f"   {letter}) {option}")
+    # Numeramos con 1, 2, 3 y no con a, b, c: una opción puede ser la palabra "a".
+    for position, option in enumerate(exercise.options, start=1):
+        print(f"   {position}) {option}")
     while True:
         try:
             given = read_line("Tu respuesta: ")
@@ -36,7 +37,7 @@ def ask(exercise: Exercise, number: int, total: int) -> str | None:
         option = exercise.resolve(given)
         if option:
             return option
-        print("   Escribe la letra (a, b, c...) o la respuesta.")
+        print("   Escribe el número (1, 2, 3...) o la respuesta.")
 
 
 def run_grammar_practice(
