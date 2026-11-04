@@ -8,19 +8,15 @@
       "port": 8000
     },
     {
-      "name": "api-sandbox",
-      "runtimeExecutable": "cmd",
-      "runtimeArgs": [
-        "/c",
-        "set DB_PATH=C:\\Users\\Ruben\\AppData\\Local\\Temp\\claude\\a80cb2009d3ad424\\e3d8168c-b353-474e-ba31-9f5eaa0ccbbf\\scratchpad\\web-test.db&& .venv\\Scripts\\uvicorn.exe academia.api.app:create_app --factory --reload --port 8000"
-      ],
-      "port": 8000
-    },
-    {
       "name": "web",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "web", "run", "dev"],
       "port": 5173
+    },
+    {
+      "name": "academia-docker",
+      "url": "http://localhost:8080",
+      "port": 8080
     }
   ]
 }

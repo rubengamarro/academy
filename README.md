@@ -1,125 +1,108 @@
-# Academia
+# Academia 🦊
 
-Tutor de idiomas basado en agentes de IA. Proyecto piloto para aprender a diseñar agentes, subagentes y skills.
-Todo funciona en local y gratis con [Ollama](https://ollama.com) y el SDK oficial `anthropic`.
+Academia de idiomas con agentes de IA: hablas por voz con personajes, escribes y te subrayan los
+errores, haces ejercicios a tu medida y simulacros de examen, todo con mascotas, XP, rachas y
+logros. Proyecto piloto para aprender a diseñar agentes, subagentes y skills.
 
-## Puesta en marcha
+Todo funciona **en local y gratis**: el modelo (`qwen3:8b`) corre en [Ollama](https://ollama.com),
+la voz con faster-whisper y Piper, y el código usa el SDK oficial `anthropic` (pasar a Claude real
+sería cambiar tres variables del `.env`).
+
+## Arrancar la academia (Docker)
 
 ```bash
-# 1. Levantar Ollama y descargar el modelo
-docker compose up -d
-docker compose exec ollama ollama pull qwen3:8b
+docker compose up -d --build
+docker compose exec ollama ollama pull qwen3:8b     # solo la primera vez (~5 GB)
+```
 
-# 2. Entorno Python
+Abre **http://localhost:8080**. La documentación de la API está en http://localhost:8000/docs.
+
+La primera vez que uses la voz se descargan los modelos de Whisper (~500 MB) y de la voz de cada
+idioma (~60 MB); se guardan en el volumen `academia_data` junto con la base de datos.
+
+> En CPU el modelo es lento: una respuesta del tutor tarda 10-30 s y un informe o un simulacro,
+> unos minutos. La web enseña en todo momento qué está pasando.
+
+## La web
+
+| Apartado | Qué hace |
+|---|---|
+| 🏠 **Inicio** | Félix 🦊, el tutor jefe (el orquestador), mira tu progreso y te recomienda qué practicar con un botón para ir directo. XP, nivel, racha, objetivo diario y logros. |
+| 🎙️ **Speaking** | Conversaciones por voz (o texto) con personajes (camarero, entrevistador, médica...) o charla libre con la mascota del idioma. Al terminar, informe de errores. |
+| ✍️ **Writing** | Escritura libre con cada error subrayado y explicado, y modo examen (B2 First, C1 Advanced, IELTS) con nota por criterios. |
+| 🎓 **Exámenes y ejercicios** | Ejercicios de gramática sobre tus puntos débiles (tus errores reales) y simulacros por nivel A1-C2 corregidos en el servidor. |
+
+Idiomas y mascotas: 🇬🇧 inglés (Winston, bulldog) · 🇪🇸 español (Ferdinando, toro) · 🇫🇷 francés
+(Gaston, gallo) · 🇩🇪 alemán (Fritz, perro salchicha) · 🇮🇹 italiano (Luna, loba) · 🇵🇹 portugués
+(Tico, tucán) · 🇨🇳 chino (Bao, panda) · catalán (Pere, burro catalán). Varios perfiles por equipo.
+
+## Desarrollo en local (con recarga automática)
+
+```bash
+docker compose up -d ollama                 # solo el modelo
 python -m venv .venv
-.venv\Scripts\activate          # Windows  (Linux/Mac: source .venv/bin/activate)
-pip install -e ".[dev]"
-copy .env.example .env          # Linux/Mac: cp .env.example .env
+.venv\Scripts\activate                      # Linux/Mac: source .venv/bin/activate
+pip install -e ".[dev,api,voice]"
+copy .env.example .env                      # Linux/Mac: cp .env.example .env
 
-# 3. Comprobar que el modelo responde
-python scripts/check_llm.py
+uvicorn academia.api.app:create_app --factory --reload     # API en :8000
+cd web && npm install && npm run dev                       # web en :5173
 ```
 
-## Empezar aquí: el tutor jefe
+Abre http://localhost:5173 (Vite reenvía `/api` a la API).
 
-```bash
-python scripts/start.py --language English --level B1
-python scripts/start.py --voice          # las conversaciones serán por voz
+## Arquitectura
+
+```
+web (React + Vite + Tailwind + Motion)
+   │  /api
+   ▼
+API (FastAPI) ── jobs en segundo plano para lo lento (informes, correcciones, simulacros)
+   │
+   ├─ Orquestador (Félix): bucle de agente con herramientas
+   │     get_progress · list_exams · open_activity (botones en la web)
+   ├─ Subagentes: conversación (personajes) · analista · examinador · gramática · simulacros
+   ├─ Skills (skills/): taxonomía de errores · rúbricas y enunciados de examen · personajes
+   ├─ SQLite: perfiles, XP, logros, sesiones, errores, ejercicios, writings, simulacros
+   └─ Voz: Whisper (voz → texto) y Piper (texto → voz)
+          │
+          ▼
+   Ollama (qwen3:8b) vía SDK de Anthropic
 ```
 
-El **tutor jefe (orquestador)** te habla en español, mira tu progreso y decide qué actividad
-lanzar: conversación, ejercicios de gramática o corrección de un writing. Pídeselo con tus
-palabras ("¿qué me recomiendas?", "quiero 3 ejercicios de artículos", "corrígeme
-examples/b2_essay.txt para el B2"). En pantalla verás cada herramienta que usa (🔧). Dentro de
-una actividad, `/salir` te devuelve con el tutor jefe; fuera, termina la sesión.
+## Scripts de terminal
 
-Cómo funciona: es un **bucle de agente**. El modelo recibe la conversación y la lista de
-herramientas; si pide una, el código la ejecuta y le devuelve el resultado, y repite hasta que
-responde con texto (máximo 6 pasos). Las herramientas están en `src/academia/tools.py`.
-
-Cada actividad también se puede lanzar directamente con su script, como se explica abajo.
-
-## Conversar con el tutor
+Las fases anteriores siguen funcionando desde la terminal:
 
 ```bash
-python scripts/chat.py --language English --level B1
-```
-
-El tutor habla solo en el idioma elegido, adapta el vocabulario al nivel (A1–C2) y termina cada
-respuesta con una pregunta. Comandos dentro del chat: `/reiniciar` (empezar de cero) y `/salir`.
-
-### Modo voz
-
-```bash
-pip install -e ".[voice]"                 # una sola vez
-python scripts/check_voice.py --play      # comprueba altavoces, Piper y Whisper
-python scripts/chat.py --voice            # pulsa Enter para hablar, Enter para terminar
-python scripts/chat.py --voice --slow     # el tutor habla más despacio
-```
-
-Todo es local y gratis: **faster-whisper** convierte tu voz en texto y **Piper** pone voz al
-tutor. La primera vez se descargan los modelos (~500 MB de Whisper en la caché de Hugging Face
-y ~60 MB por voz en `data/voices/`). En modo voz también puedes seguir escribiendo.
-Whisper está configurado para respetar tus errores al transcribir, para que el analista los vea.
-
-### Informe de fin de sesión
-
-Al salir, un **subagente analista** revisa cada mensaje que has escrito y genera un informe con:
-resumen, puntos fuertes, qué practicar, errores por tipo y cada corrección explicada. Se muestra en
-la terminal y se guarda en `reports/` como Markdown.
-
-Opciones: `--native-language Spanish` (idioma de las explicaciones) y `--no-report` (salir sin
-informe). En CPU el análisis tarda unos 30 s por mensaje.
-
-## Corregir un writing de examen
-
-```bash
-python scripts/evaluate_writing.py --list
+python scripts/check_llm.py                 # ¿responde el modelo?
+python scripts/check_voice.py --play        # ¿funciona la voz?
+python scripts/start.py                     # el tutor jefe (orquestador) en la terminal
+python scripts/chat.py --voice              # conversación + informe
+python scripts/grammar.py                   # ejercicios sobre tu punto débil
 python scripts/evaluate_writing.py examples/b2_essay.txt --exam exam-b2-first-writing --task-file examples/b2_essay_task.txt
+python scripts/progress.py                  # tu progreso
 ```
-
-Un **subagente examinador** puntúa el texto con la rúbrica del examen (B2 First, C1 Advanced o
-IELTS Task 2), comenta cada criterio y calcula la nota final. La corrección se guarda en `reports/`.
-
-## Gramática a tu medida
-
-```bash
-python scripts/grammar.py                       # practica lo que más fallas
-python scripts/grammar.py --category article    # o elige una categoría
-```
-
-Un **subagente de gramática** crea ejercicios de opción múltiple sobre tu punto débil: la
-categoría en la que más errores has cometido en el chat. Usa como inspiración tus propios
-errores recientes. Respondes con la letra (a, b, c) o con la palabra, y el resultado se guarda.
-
-## Tu progreso
-
-```bash
-python scripts/progress.py --language English
-```
-
-Todo lo que haces (sesiones de chat, errores, ejercicios de gramática y correcciones de
-writing) se guarda en una base de datos SQLite (`data/academia.db`, configurable con `DB_PATH`).
 
 ## Skills
 
-Las skills viven en `skills/`: cada carpeta tiene un `SKILL.md` (nombre, descripción e
-instrucciones) y sus datos (`taxonomy.toml`, `rubric.toml`).
+Cada carpeta de `skills/` tiene un `SKILL.md` (nombre, descripción e instrucciones) y sus datos.
 
 | Skill | Para qué |
 |---|---|
-| `error-taxonomy` | Categorías de errores que usa el analista y el informe |
-| `exam-b2-first-writing` | Rúbrica de Cambridge B2 First (4 criterios, 0-5) |
-| `exam-c1-advanced-writing` | Rúbrica de Cambridge C1 Advanced (4 criterios, 0-5) |
-| `exam-ielts-writing-task2` | Rúbrica de IELTS Writing Task 2 (4 criterios, bandas 0-9) |
+| `error-taxonomy` | Categorías de errores que usan el analista, los informes y la gramática |
+| `characters` | Personajes de speaking y temas de conversación libre |
+| `exam-b2-first-writing` | Rúbrica y enunciados de Cambridge B2 First (4 criterios, 0-5) |
+| `exam-c1-advanced-writing` | Rúbrica y enunciados de Cambridge C1 Advanced (4 criterios, 0-5) |
+| `exam-ielts-writing-task2` | Rúbrica y enunciados de IELTS Writing Task 2 (bandas 0-9) |
 
-Para añadir un examen nuevo basta con crear otra carpeta `skills/exam-...` con su `SKILL.md` y
-`rubric.toml`; no hay que tocar código. Las rúbricas son resúmenes simplificados para practicar,
-no las oficiales.
+Para añadir un examen o un personaje basta con editar estas carpetas; no hay que tocar código.
+Las rúbricas son resúmenes simplificados para practicar, no las oficiales.
 
-## Desarrollo
+## Tests y formato
 
 ```bash
-pytest
+pytest                          # backend
 ruff format . && ruff check .
+cd web && npm test && npm run build   # frontend: tests + comprobación de tipos + compilación
 ```

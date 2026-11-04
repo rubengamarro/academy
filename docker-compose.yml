@@ -1,14 +1,47 @@
-# Servicios pesados del proyecto. De momento solo Ollama (el servidor del LLM local).
+# La academia completa: docker compose up -d   ->   http://localhost:8080
+# Solo el modelo (para desarrollar en local): docker compose up -d ollama
 services:
   ollama:
     image: ollama/ollama:latest
     container_name: academia-ollama
     ports:
       - "11434:11434"
+    environment:
+      # Mantener el modelo cargado 30 min: recargarlo en CPU tarda ~1 minuto.
+      OLLAMA_KEEP_ALIVE: 30m
     volumes:
       # Volumen con nombre: los modelos descargados sobreviven a reinicios y a `docker compose down`.
       - ollama_data:/root/.ollama
     restart: unless-stopped
 
+  api:
+    build: .
+    container_name: academia-api
+    environment:
+      LLM_BASE_URL: http://ollama:11434 # dentro de Docker, Ollama se llama "ollama"
+      LLM_API_KEY: ollama
+      LLM_MODEL: qwen3:8b
+      DB_PATH: /data/academia.db
+      VOICES_DIR: /data/voices
+      WHISPER_MODEL: small
+      HF_HOME: /data/huggingface # aquí se guarda el modelo de Whisper
+    volumes:
+      - academia_data:/data # base de datos, voces y modelos de voz
+    ports:
+      - "8000:8000" # documentación de la API en http://localhost:8000/docs
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    container_name: academia-web
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   ollama_data:
+  academia_data:
