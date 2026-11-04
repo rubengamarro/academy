@@ -12,6 +12,7 @@ from typing import Any
 
 import anthropic
 
+from academia.activities.terminal import EXIT_COMMANDS, read_line
 from academia.agents.conversation import CEFR_LEVELS
 from academia.agents.orchestrator import Orchestrator
 from academia.config import load_settings
@@ -19,9 +20,6 @@ from academia.llm import LLMClient
 from academia.taxonomy import load_error_taxonomy
 from academia.tools import progress_tool
 
-EXIT_COMMANDS = {"/salir", "/exit"}
-# Algunas terminales de Windows cuelan este carácter invisible (BOM) al principio.
-BOM = "\N{ZERO WIDTH NO-BREAK SPACE}"
 GREETING = "¡Hola! Soy el tutor jefe de la academia. ¿Qué te apetece practicar hoy?"
 
 
@@ -58,7 +56,7 @@ def main() -> int:
     print(f"\nTutor: {GREETING}\n")
     while True:
         try:
-            text = input("Tú: ").strip().lstrip(BOM)
+            text = read_line("Tú: ")
         except (EOFError, KeyboardInterrupt):
             break
         if not text:
