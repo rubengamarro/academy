@@ -1,4 +1,4 @@
-"""Chat with the conversation tutor in the terminal.
+"""Chat with the conversation tutor in the terminal and get a report at the end.
 
 Run: python scripts/chat.py --language English --level B1
 """
@@ -9,9 +9,12 @@ from collections.abc import Iterator
 
 import anthropic
 
+from academia.agents.analyst import AnalystAgent
 from academia.agents.conversation import CEFR_LEVELS, ConversationAgent
 from academia.config import load_settings
 from academia.llm import LLMClient
+from academia.report import render_markdown, save_report
+from academia.session import TutoringSession
 
 EXIT_COMMANDS = {"/salir", "/exit"}
 RESET_COMMAND = "/reiniciar"
@@ -21,7 +24,19 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Conversa con el tutor de idiomas.")
     parser.add_argument("--language", default="English", help="Idioma a practicar.")
     parser.add_argument("--level", default="B1", choices=CEFR_LEVELS, help="Nivel MCER.")
+    parser.add_argument(
+        "--native-language", default="Spanish", help="Idioma de las explicaciones del informe."
+    )
+    parser.add_argument("--no-report", action="store_true", help="No generar informe al salir.")
     return parser.parse_args()
+
+
+def build_session(args: argparse.Namespace, llm: LLMClient) -> TutoringSession:
+    tutor = ConversationAgent(llm, language=args.language, level=args.level)
+    analyst = AnalystAgent(
+        llm, language=args.language, level=args.level, native_language=args.native_language
+    )
+    return TutoringSession(tutor, analyst)
 
 
 def print_stream(chunks: Iterator[str]) -> None:
@@ -46,20 +61,45 @@ def run_turn(chunks: Iterator[str]) -> bool:
     return True
 
 
+def show_report(session: TutoringSession) -> None:
+    """Ask the analyst for the end-of-session report, print it and save it."""
+    if not session.turns:
+        print("No has escrito ningún mensaje, así que no hay informe.")
+        return
+
+    print(f"\nPreparando tu informe ({len(session.turns)} mensajes). Puede tardar un poco...")
+
+    def on_progress(number: int, total: int) -> None:
+        print(f"  Analizando mensaje {number}/{total}...", flush=True)
+
+    try:
+        report = session.finish(on_progress)
+    except KeyboardInterrupt:
+        print("\nInforme cancelado.")
+        return
+    except anthropic.APIError as error:
+        print(f"\nERROR al generar el informe: {error}")
+        return
+
+    print("\n" + render_markdown(report))
+    print(f"Informe guardado en {save_report(report)}")
+
+
 def main() -> int:
     args = parse_args()
     settings = load_settings()
-    agent = ConversationAgent(LLMClient(settings), language=args.language, level=args.level)
+    session = build_session(args, LLMClient(settings))
 
     print(f"Practicando {args.language} ({args.level}) con {settings.llm_model}.")
     print(f"Comandos: {RESET_COMMAND} para empezar de cero, /salir para terminar.")
 
-    if not run_turn(agent.start()):
+    if not run_turn(session.start()):
         return 1
 
     while True:
         try:
-            user_text = input("Tú: ").strip()
+            # lstrip("﻿"): algunas terminales de Windows cuelan un BOM invisible.
+            user_text = input("Tú: ").strip().lstrip("﻿")
         except (EOFError, KeyboardInterrupt):
             break
         if not user_text:
@@ -67,14 +107,15 @@ def main() -> int:
         if user_text.lower() in EXIT_COMMANDS:
             break
         if user_text.lower() == RESET_COMMAND:
-            agent.reset()
             print("(Conversación reiniciada)")
-            if not run_turn(agent.start()):
+            if not run_turn(session.restart_conversation()):
                 return 1
             continue
-        if not run_turn(agent.reply(user_text)):
+        if not run_turn(session.send(user_text)):
             return 1
 
+    if not args.no_report:
+        show_report(session)
     print("\n¡Hasta la próxima!")
     return 0
 

@@ -75,6 +75,14 @@ class ConversationAgent:
             raise
         self.history.append({"role": "assistant", "content": "".join(parts).strip()})
 
+    @property
+    def last_reply(self) -> str:
+        """The tutor's most recent message ("" if it hasn't spoken yet)."""
+        for message in reversed(self.history):
+            if message["role"] == "assistant":
+                return str(message["content"])
+        return ""
+
     def reset(self) -> None:
         """Forget the conversation and start from scratch."""
         self.history.clear()

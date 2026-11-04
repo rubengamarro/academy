@@ -13,5 +13,8 @@ dist/
 .pytest_cache/
 .ruff_cache/
 
+# Informes de sesión generados por el chat
+reports/
+
 # Notas privadas para Claude (no se suben al repo)
 CLAUDE.md

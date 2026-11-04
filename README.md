@@ -29,6 +29,15 @@ python scripts/chat.py --language English --level B1
 El tutor habla solo en el idioma elegido, adapta el vocabulario al nivel (A1–C2) y termina cada
 respuesta con una pregunta. Comandos dentro del chat: `/reiniciar` (empezar de cero) y `/salir`.
 
+### Informe de fin de sesión
+
+Al salir, un **subagente analista** revisa cada mensaje que has escrito y genera un informe con:
+resumen, puntos fuertes, qué practicar, errores por tipo y cada corrección explicada. Se muestra en
+la terminal y se guarda en `reports/` como Markdown.
+
+Opciones: `--native-language Spanish` (idioma de las explicaciones) y `--no-report` (salir sin
+informe). En CPU el análisis tarda unos 30 s por mensaje.
+
 ## Desarrollo
 
 ```bash

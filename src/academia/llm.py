@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import anthropic
-from anthropic.types import Message, MessageParam
+from anthropic.types import Message, MessageParam, ToolParam
 
 from academia.config import Settings, load_settings
 
@@ -66,6 +66,27 @@ class LLMClient:
         """
         with self._client.messages.stream(**self._request_args(messages, system)) as stream:
             yield from stream.text_stream
+
+    def call_tool(
+        self, messages: list[MessageParam], tool: ToolParam, system: str = "", attempts: int = 2
+    ) -> dict[str, Any]:
+        """Force the model to answer by "calling" `tool` and return the tool's input.
+
+        Tool use: le describimos al modelo una herramienta con un esquema JSON y
+        él responde con los argumentos con los que la llamaría. Aquí la usamos
+        para obtener datos estructurados (un "formulario" relleno) en vez de
+        texto libre. `tool_choice` le obliga a usar esa herramienta... aunque un
+        modelo local a veces contesta con texto igualmente, por eso reintentamos.
+        """
+        args = self._request_args(messages, system)
+        args["tools"] = [tool]
+        args["tool_choice"] = {"type": "tool", "name": tool["name"]}
+        for _ in range(attempts):
+            message = self._client.messages.create(**args)
+            for block in message.content:
+                if block.type == "tool_use" and block.name == tool["name"]:
+                    return dict(block.input)
+        raise ValueError(f"The model did not call the {tool['name']!r} tool.")
 
 
 def ask(prompt: str, settings: Settings | None = None, max_tokens: int = 1024) -> str:
