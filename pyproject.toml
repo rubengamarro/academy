@@ -17,6 +17,13 @@ dependencies = [
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",
+    "httpx>=0.27",           # lo usa el TestClient de FastAPI en los tests
+]
+# API web (fase 7): pip install -e ".[api]"
+api = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",   # subir audio desde el navegador
 ]
 # Voz (opcional): pip install -e ".[voice]"
 voice = [

@@ -70,7 +70,45 @@ CREATE TABLE IF NOT EXISTS grammar_attempts (
     given_answer   TEXT NOT NULL,
     is_correct     INTEGER NOT NULL
 );
+
+-- Fase 7: perfiles y gamificación (los usa academia.game_store)
+
+CREATE TABLE IF NOT EXISTS profiles (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT NOT NULL,
+    avatar          TEXT NOT NULL,
+    native_language TEXT NOT NULL DEFAULT 'Spanish',
+    daily_goal_xp   INTEGER NOT NULL DEFAULT 50,
+    created_at      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS courses (
+    profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    language   TEXT NOT NULL,
+    level      TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    PRIMARY KEY (profile_id, language)
+);
+
+CREATE TABLE IF NOT EXISTS xp_events (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    language   TEXT NOT NULL,
+    amount     INTEGER NOT NULL,
+    reason     TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS achievements (
+    profile_id  INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    code        TEXT NOT NULL,
+    unlocked_at TEXT NOT NULL,
+    PRIMARY KEY (profile_id, code)
+);
 """
+
+# Tablas creadas antes de que existieran los perfiles: les añadimos la columna.
+TABLES_WITH_PROFILE = ("sessions", "grammar_attempts", "writing_evaluations")
 
 
 @dataclass(frozen=True)
@@ -117,6 +155,23 @@ class Database:
         self.connection.execute("PRAGMA foreign_keys = ON")
         # Crear las tablas si no existen: así la primera ejecución "instala" la base.
         self.connection.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Bring an older database up to date without losing its data.
+
+        Migración: `CREATE TABLE IF NOT EXISTS` no modifica tablas que ya
+        existen, así que las columnas nuevas hay que añadirlas a mano.
+        """
+        for table in TABLES_WITH_PROFILE:
+            columns = {
+                row["name"] for row in self.connection.execute(f"PRAGMA table_info({table})")
+            }
+            if "profile_id" not in columns:
+                self.connection.execute(
+                    f"ALTER TABLE {table} ADD COLUMN profile_id INTEGER REFERENCES profiles(id)"
+                )
+        self.connection.commit()
 
     def __enter__(self) -> "Database":
         return self
