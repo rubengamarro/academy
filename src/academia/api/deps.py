@@ -6,7 +6,7 @@ terminar la petición). En los tests se puede cambiar por otra.
 """
 
 from collections.abc import Iterator
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, Request
 
@@ -19,6 +19,11 @@ def get_settings(request: Request) -> Settings:
     return request.app.state.settings
 
 
+def get_llm(request: Request) -> Any:
+    """The model client shared by the whole app (the tests put a fake one here)."""
+    return request.app.state.llm
+
+
 def get_store(request: Request) -> Iterator[GameStore]:
     # Una conexión por petición: SQLite no deja compartir conexiones entre hilos.
     with Database(get_settings(request).db_path) as db:
@@ -28,3 +33,4 @@ def get_store(request: Request) -> Iterator[GameStore]:
 # Alias para las rutas: `store: StoreDep` = "dame un GameStore usando get_store".
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 StoreDep = Annotated[GameStore, Depends(get_store)]
+LlmDep = Annotated[Any, Depends(get_llm)]

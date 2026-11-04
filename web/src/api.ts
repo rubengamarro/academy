@@ -98,6 +98,12 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+export type Section = "speaking" | "writing" | "practice";
+
+export type TutorAction = { section: Section; label: string; focus: string };
+
+export type TutorReply = { reply: string; actions: TutorAction[]; tools_used: string[] };
+
 const post = <T>(path: string, body: unknown) =>
   request<T>(path, { method: "POST", body: JSON.stringify(body) });
 
@@ -111,4 +117,9 @@ export const api = {
     post<Course>(`/api/profiles/${profileId}/courses`, { language, level }),
   dashboard: (profileId: number, language: string) =>
     request<Dashboard>(`/api/profiles/${profileId}/courses/${language}/dashboard`),
+
+  askTutor: (profileId: number, language: string, message: string) =>
+    post<TutorReply>(`/api/tutor/${profileId}/${language}/messages`, { message }),
+  resetTutor: (profileId: number, language: string) =>
+    request<void>(`/api/tutor/${profileId}/${language}`, { method: "DELETE" }),
 };

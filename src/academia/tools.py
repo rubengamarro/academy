@@ -47,12 +47,14 @@ class StudentProfile:
 # --- Consultar ---------------------------------------------------------------------
 
 
-def progress_tool(db_path: str, language: str, labels: dict[str, str]) -> Tool:
-    """Read the student's progress from the database."""
+def progress_tool(
+    db_path: str, language: str, labels: dict[str, str], profile_id: int | None = None
+) -> Tool:
+    """Read the student's progress from the database (only theirs if there is a profile)."""
 
     def get_progress(arguments: dict[str, Any]) -> dict[str, Any]:
         with Database(db_path) as db:
-            progress = db.progress(language)
+            progress = db.progress(language, profile_id)
         return {
             "language": progress.language,
             "conversation_sessions": progress.sessions,

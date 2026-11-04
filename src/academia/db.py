@@ -188,20 +188,23 @@ class Database:
         self.connection.close()
 
     # --- Guardar -------------------------------------------------------------------
+    # `profile_id` es opcional: los scripts de terminal no tienen perfiles; la web sí.
 
-    def save_session(self, report: SessionReport) -> int:
+    def save_session(self, report: SessionReport, profile_id: int | None = None) -> int:
         """Store a conversation session with its messages and errors. Returns its id."""
         # `with connection`: todo se guarda junto o, si algo falla, nada (transacción).
         with self.connection:
             cursor = self.connection.execute(
-                "INSERT INTO sessions (language, level, started_at, finished_at, summary)"
-                " VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO sessions"
+                " (language, level, started_at, finished_at, summary, profile_id)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
                 (
                     report.language,
                     report.level,
                     report.started_at.isoformat(),
                     report.finished_at.isoformat(),
                     report.feedback.summary if report.feedback else "",
+                    profile_id,
                 ),
             )
             session_id = int(cursor.lastrowid or 0)
@@ -222,13 +225,19 @@ class Database:
                 )
         return session_id
 
-    def save_evaluation(self, evaluation: WritingEvaluation, text: str, task: str = "") -> int:
+    def save_evaluation(
+        self,
+        evaluation: WritingEvaluation,
+        text: str,
+        task: str = "",
+        profile_id: int | None = None,
+    ) -> int:
         """Store a graded writing. Returns its id."""
         with self.connection:
             cursor = self.connection.execute(
                 "INSERT INTO writing_evaluations (created_at, exam, task, text, word_count,"
-                " final_score, max_final_score, criteria_json, summary)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " final_score, max_final_score, criteria_json, summary, profile_id)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     datetime.now().isoformat(),
                     evaluation.exam,
@@ -239,16 +248,20 @@ class Database:
                     evaluation.max_final_score,
                     json.dumps([asdict(c) for c in evaluation.criteria], ensure_ascii=False),
                     evaluation.summary,
+                    profile_id,
                 ),
             )
         return int(cursor.lastrowid or 0)
 
-    def save_grammar_attempts(self, attempts: list[GrammarAttempt]) -> None:
+    def save_grammar_attempts(
+        self, attempts: list[GrammarAttempt], profile_id: int | None = None
+    ) -> None:
         now = datetime.now().isoformat()
         with self.connection:
             self.connection.executemany(
                 "INSERT INTO grammar_attempts (created_at, language, level, category, sentence,"
-                " correct_answer, given_answer, is_correct) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                " correct_answer, given_answer, is_correct, profile_id)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     (
                         now,
@@ -259,6 +272,7 @@ class Database:
                         a.correct_answer,
                         a.given_answer,
                         int(a.is_correct),
+                        profile_id,
                     )
                     for a in attempts
                 ],
@@ -266,8 +280,9 @@ class Database:
 
     # --- Consultar -----------------------------------------------------------------
     # Comparamos el idioma con lower() para que "English" y "english" sean lo mismo.
+    # Filtro de perfil: "(? IS NULL OR profile_id = ?)" -> sin perfil, se cuenta todo.
 
-    def error_counts(self, language: str) -> dict[str, int]:
+    def error_counts(self, language: str, profile_id: int | None = None) -> dict[str, int]:
         """How many conversation errors per category, most frequent first."""
         rows = self.connection.execute(
             """
@@ -275,22 +290,29 @@ class Database:
             FROM errors e
             JOIN messages m ON m.id = e.message_id
             JOIN sessions s ON s.id = m.session_id
-            WHERE lower(s.language) = lower(?)
+            WHERE lower(s.language) = lower(?) AND (? IS NULL OR s.profile_id = ?)
             GROUP BY e.category
             ORDER BY total DESC, e.category
             """,
-            (language,),
+            (language, profile_id, profile_id),
         ).fetchall()
         return {row["category"]: row["total"] for row in rows}
 
-    def weakest_category(self, language: str, exclude: tuple[str, ...] = ("other",)) -> str | None:
+    def weakest_category(
+        self,
+        language: str,
+        exclude: tuple[str, ...] = ("other",),
+        profile_id: int | None = None,
+    ) -> str | None:
         """The category the student gets wrong most often (None if there is no data yet)."""
-        for category in self.error_counts(language):
+        for category in self.error_counts(language, profile_id):
             if category not in exclude:
                 return category
         return None
 
-    def recent_errors(self, language: str, category: str, limit: int = 5) -> list[LanguageError]:
+    def recent_errors(
+        self, language: str, category: str, limit: int = 5, profile_id: int | None = None
+    ) -> list[LanguageError]:
         """The student's latest mistakes of one category (newest first)."""
         rows = self.connection.execute(
             """
@@ -299,32 +321,37 @@ class Database:
             JOIN messages m ON m.id = e.message_id
             JOIN sessions s ON s.id = m.session_id
             WHERE lower(s.language) = lower(?) AND e.category = ?
+              AND (? IS NULL OR s.profile_id = ?)
             ORDER BY e.id DESC
             LIMIT ?
             """,
-            (language, category, limit),
+            (language, category, profile_id, profile_id, limit),
         ).fetchall()
         return [LanguageError(**dict(row)) for row in rows]
 
-    def grammar_stats(self, language: str) -> dict[str, tuple[int, int]]:
+    def grammar_stats(
+        self, language: str, profile_id: int | None = None
+    ) -> dict[str, tuple[int, int]]:
         """Per category: (correct answers, total answers) in grammar exercises."""
         rows = self.connection.execute(
             """
             SELECT category, SUM(is_correct) AS correct, COUNT(*) AS total
             FROM grammar_attempts
-            WHERE lower(language) = lower(?)
+            WHERE lower(language) = lower(?) AND (? IS NULL OR profile_id = ?)
             GROUP BY category
             ORDER BY total DESC, category
             """,
-            (language,),
+            (language, profile_id, profile_id),
         ).fetchall()
         return {row["category"]: (row["correct"], row["total"]) for row in rows}
 
-    def recent_evaluations(self, limit: int = 5) -> list[EvaluationSummary]:
+    def recent_evaluations(
+        self, limit: int = 5, profile_id: int | None = None
+    ) -> list[EvaluationSummary]:
         rows = self.connection.execute(
             "SELECT created_at, exam, final_score, max_final_score FROM writing_evaluations"
-            " ORDER BY id DESC LIMIT ?",
-            (limit,),
+            " WHERE (? IS NULL OR profile_id = ?) ORDER BY id DESC LIMIT ?",
+            (profile_id, profile_id, limit),
         ).fetchall()
         return [
             EvaluationSummary(
@@ -336,20 +363,20 @@ class Database:
             for row in rows
         ]
 
-    def progress(self, language: str) -> Progress:
+    def progress(self, language: str, profile_id: int | None = None) -> Progress:
         counts = self.connection.execute(
             """
             SELECT COUNT(DISTINCT s.id) AS sessions, COUNT(m.id) AS messages
             FROM sessions s LEFT JOIN messages m ON m.session_id = s.id
-            WHERE lower(s.language) = lower(?)
+            WHERE lower(s.language) = lower(?) AND (? IS NULL OR s.profile_id = ?)
             """,
-            (language,),
+            (language, profile_id, profile_id),
         ).fetchone()
         return Progress(
             language=language,
             sessions=counts["sessions"],
             messages=counts["messages"],
-            errors_by_category=self.error_counts(language),
-            grammar_by_category=self.grammar_stats(language),
-            evaluations=self.recent_evaluations(),
+            errors_by_category=self.error_counts(language, profile_id),
+            grammar_by_category=self.grammar_stats(language, profile_id),
+            evaluations=self.recent_evaluations(profile_id=profile_id),
         )

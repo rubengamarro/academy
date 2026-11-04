@@ -7,6 +7,7 @@ import pytest
 
 pytest.importorskip("fastapi")  # la API es opcional: pip install -e ".[api]"
 
+from fakes import ScriptedAgentLLM, text_block, tool_use_block  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from academia.api.app import create_app  # noqa: E402
@@ -67,6 +68,61 @@ def test_start_course_and_dashboard(client: TestClient) -> None:
     assert dashboard["level"] == {"level": 1, "xp_into_level": 0, "xp_for_next": 100, "progress": 0}
     assert dashboard["streak"] == 0 and dashboard["daily_goal_xp"] == 50
     assert all(a["unlocked_at"] is None for a in dashboard["achievements"])
+
+
+def test_tutor_uses_tools_and_returns_buttons(client: TestClient) -> None:
+    ana = new_profile(client)
+    client.post(f"/api/profiles/{ana}/courses", json={"language": "en"})
+    llm = ScriptedAgentLLM(
+        [tool_use_block("get_progress", "c1")],
+        [
+            tool_use_block(
+                "open_activity", "c2", section="practice", label="¡A practicar!", focus="article"
+            )
+        ],
+        [text_block("Te recomiendo los artículos.")],
+    )
+    client.app.state.llm = llm  # type: ignore[attr-defined]
+
+    response = client.post(f"/api/tutor/{ana}/en/messages", json={"message": "¿Qué hago?"})
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "reply": "Te recomiendo los artículos.",
+        "actions": [{"section": "practice", "label": "¡A practicar!", "focus": "article"}],
+        "tools_used": ["get_progress", "open_activity"],
+    }
+    assert "Félix" in llm.requests[0]["system"]
+    assert {tool["name"] for tool in llm.requests[0]["tools"]} == {
+        "get_progress",
+        "open_activity",
+        "list_exams",
+    }
+
+
+def test_tutor_remembers_until_reset(client: TestClient) -> None:
+    ana = new_profile(client)
+    client.post(f"/api/profiles/{ana}/courses", json={"language": "fr"})
+    llm = ScriptedAgentLLM([text_block("Uno")], [text_block("Dos")], [text_block("Tres")])
+    client.app.state.llm = llm  # type: ignore[attr-defined]
+
+    client.post(f"/api/tutor/{ana}/fr/messages", json={"message": "a"})
+    client.post(f"/api/tutor/{ana}/fr/messages", json={"message": "b"})
+    assert len(llm.requests[1]["messages"]) == 3  # a, Uno, b
+    assert client.delete(f"/api/tutor/{ana}/fr").status_code == 204
+    client.post(f"/api/tutor/{ana}/fr/messages", json={"message": "c"})
+
+    assert len(llm.requests[2]["messages"]) == 1
+    # El francés no tiene exámenes oficiales: Félix no recibe list_exams.
+    assert "list_exams" not in {tool["name"] for tool in llm.requests[2]["tools"]}
+
+
+def test_tutor_needs_a_course(client: TestClient) -> None:
+    ana = new_profile(client)
+
+    response = client.post(f"/api/tutor/{ana}/en/messages", json={"message": "hola"})
+
+    assert response.status_code == 404
 
 
 def test_course_validation(client: TestClient) -> None:

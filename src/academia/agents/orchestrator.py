@@ -80,10 +80,12 @@ class Orchestrator:
         native_language: str = "Spanish",
         max_steps: int = MAX_STEPS,
         on_tool_call: ToolCallback | None = None,
+        system_prompt: str | None = None,
     ) -> None:
         self.llm = llm
         self.tools = {tool.name: tool for tool in tools}
-        self.system_prompt = build_system_prompt(language, level, native_language)
+        # La web usa sus propias instrucciones (Félix y botones); la terminal, las de aquí.
+        self.system_prompt = system_prompt or build_system_prompt(language, level, native_language)
         self.max_steps = max_steps
         self.on_tool_call = on_tool_call
         # Toda la conversación, incluidas las llamadas a herramientas y sus resultados:

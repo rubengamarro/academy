@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Flag } from "../components/Flag";
 import { Mascot } from "../components/Mascot";
 import { ProgressBar, ProgressRing } from "../components/ProgressBar";
+import { TutorChat } from "../components/TutorChat";
 import { useCourse } from "../lib/course";
 
 const CARDS = [
@@ -32,7 +33,7 @@ const CARDS = [
   },
 ];
 
-export function CourseHome({ tutor }: { tutor?: React.ReactNode }) {
+export function CourseHome() {
   const { dashboard, language } = useCourse();
   const goal = dashboard.today_xp / dashboard.daily_goal_xp;
   const unlocked = dashboard.achievements.filter((a) => a.unlocked_at).length;
@@ -59,7 +60,7 @@ export function CourseHome({ tutor }: { tutor?: React.ReactNode }) {
         </div>
       </section>
 
-      {tutor}
+      <TutorChat />
 
       {/* Progreso del día y nivel */}
       <section className="grid gap-4 sm:grid-cols-2">
