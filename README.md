@@ -20,6 +20,15 @@ copy .env.example .env          # Linux/Mac: cp .env.example .env
 python scripts/check_llm.py
 ```
 
+## Conversar con el tutor
+
+```bash
+python scripts/chat.py --language English --level B1
+```
+
+El tutor habla solo en el idioma elegido, adapta el vocabulario al nivel (A1–C2) y termina cada
+respuesta con una pregunta. Comandos dentro del chat: `/reiniciar` (empezar de cero) y `/salir`.
+
 ## Desarrollo
 
 ```bash

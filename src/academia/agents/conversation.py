@@ -1,0 +1,87 @@
+"""Conversation agent: a tutor that chats with the student in the target language.
+
+Un "agente" aquí es: instrucciones (system prompt) + memoria (historial)
++ un modelo. En cada turno se le envía al modelo todo el contexto y se
+guarda su respuesta para el siguiente turno.
+"""
+
+from collections.abc import Iterator
+from typing import Protocol
+
+from anthropic.types import MessageParam
+
+CEFR_LEVELS = ("A1", "A2", "B1", "B2", "C1", "C2")
+
+# Mensaje "invisible" que hace que el tutor abra la conversación.
+# La API exige que el primer mensaje sea del usuario, así que lo simulamos.
+START_INSTRUCTION = "(The student has just joined. Greet them and suggest a topic to talk about.)"
+
+
+class ChatModel(Protocol):
+    """Anything that can stream a reply. `LLMClient` fits; tests use a fake."""
+
+    def stream(self, messages: list[MessageParam], system: str = "") -> Iterator[str]: ...
+
+
+def build_system_prompt(language: str, level: str) -> str:
+    """Instructions that define how the tutor behaves."""
+    return f"""You are a friendly language tutor having a conversation with a student.
+
+- Speak ONLY in {language}, even if the student writes in another language.
+- The student's level is {level} (CEFR). Use vocabulary and grammar suitable for that level.
+- Keep your replies short: 2-4 sentences.
+- Always end with a question to keep the conversation going.
+- Do not explain grammar or list mistakes. If the student makes a mistake, simply use the
+  correct form naturally in your reply.
+- Plain text only: no markdown, no emojis."""
+
+
+class ConversationAgent:
+    """Keeps the chat history and talks to the model turn by turn."""
+
+    def __init__(
+        self,
+        llm: ChatModel,
+        language: str = "English",
+        level: str = "B1",
+        max_history: int = 20,
+    ) -> None:
+        if level not in CEFR_LEVELS:
+            raise ValueError(f"Unknown level {level!r}. Use one of: {', '.join(CEFR_LEVELS)}")
+        self.llm = llm
+        self.language = language
+        self.level = level
+        self.system_prompt = build_system_prompt(language, level)
+        # Ventana de contexto: el modelo solo "ve" un número limitado de tokens,
+        # así que solo le enviamos los últimos `max_history` mensajes.
+        self.max_history = max_history
+        self.history: list[MessageParam] = []
+
+    def start(self) -> Iterator[str]:
+        """Let the tutor open the conversation."""
+        return self.reply(START_INSTRUCTION)
+
+    def reply(self, user_text: str) -> Iterator[str]:
+        """Add the student's message, stream the tutor's answer and remember it."""
+        self.history.append({"role": "user", "content": user_text})
+        parts: list[str] = []
+        try:
+            for chunk in self.llm.stream(self._recent_history(), system=self.system_prompt):
+                parts.append(chunk)
+                yield chunk
+        except Exception:
+            # Si falla la llamada, deshacemos el turno para no dejar el historial a medias.
+            self.history.pop()
+            raise
+        self.history.append({"role": "assistant", "content": "".join(parts).strip()})
+
+    def reset(self) -> None:
+        """Forget the conversation and start from scratch."""
+        self.history.clear()
+
+    def _recent_history(self) -> list[MessageParam]:
+        """Last `max_history` messages, always starting with a user message."""
+        recent = self.history[-self.max_history :]
+        while recent and recent[0]["role"] != "user":
+            recent = recent[1:]
+        return recent
