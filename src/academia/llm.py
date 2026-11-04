@@ -83,7 +83,8 @@ class LLMClient:
         args["tool_choice"] = {"type": "tool", "name": tool["name"]}
         for _ in range(attempts):
             message = self._client.messages.create(**args)
-            for block in message.content:
+            # Si la respuesta se corta (max_tokens), Ollama puede devolver content=None.
+            for block in message.content or []:
                 if block.type == "tool_use" and block.name == tool["name"]:
                     return dict(block.input)
         raise ValueError(f"The model did not call the {tool['name']!r} tool.")

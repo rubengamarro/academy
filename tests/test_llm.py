@@ -46,6 +46,13 @@ def test_call_tool_retries_when_the_model_answers_with_text() -> None:
     assert len(fake.requests) == 2
 
 
+def test_call_tool_treats_empty_content_as_a_failed_attempt() -> None:
+    llm, fake = make_llm([SimpleNamespace(content=None), TOOL_REPLY])
+
+    assert llm.call_tool([{"role": "user", "content": "hi"}], TOOL) == {"errors": []}
+    assert len(fake.requests) == 2
+
+
 def test_call_tool_gives_up_after_all_attempts() -> None:
     llm, _ = make_llm([TEXT_REPLY, TEXT_REPLY])
 

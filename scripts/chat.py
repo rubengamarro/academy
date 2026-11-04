@@ -4,6 +4,7 @@ Run: python scripts/chat.py --language English --level B1
 """
 
 import argparse
+import sqlite3
 import sys
 from collections.abc import Iterator
 
@@ -12,8 +13,9 @@ import anthropic
 from academia.agents.analyst import AnalystAgent
 from academia.agents.conversation import CEFR_LEVELS, ConversationAgent
 from academia.config import load_settings
+from academia.db import Database
 from academia.llm import LLMClient
-from academia.report import render_markdown, save_report
+from academia.report import SessionReport, render_markdown, save_report
 from academia.session import TutoringSession
 
 EXIT_COMMANDS = {"/salir", "/exit"}
@@ -61,11 +63,11 @@ def run_turn(chunks: Iterator[str]) -> bool:
     return True
 
 
-def show_report(session: TutoringSession) -> None:
-    """Ask the analyst for the end-of-session report, print it and save it."""
+def show_report(session: TutoringSession) -> SessionReport | None:
+    """Ask the analyst for the end-of-session report, print it and save it as Markdown."""
     if not session.turns:
         print("No has escrito ningún mensaje, así que no hay informe.")
-        return
+        return None
 
     print(f"\nPreparando tu informe ({len(session.turns)} mensajes). Puede tardar un poco...")
 
@@ -76,13 +78,25 @@ def show_report(session: TutoringSession) -> None:
         report = session.finish(on_progress)
     except KeyboardInterrupt:
         print("\nInforme cancelado.")
-        return
+        return None
     except anthropic.APIError as error:
         print(f"\nERROR al generar el informe: {error}")
-        return
+        return None
 
     print("\n" + render_markdown(report))
     print(f"Informe guardado en {save_report(report)}")
+    return report
+
+
+def store_report(report: SessionReport, db_path: str) -> None:
+    """Keep the session in the database so later modules can use it."""
+    try:
+        with Database(db_path) as db:
+            session_id = db.save_session(report)
+    except sqlite3.Error as error:
+        print(f"AVISO: no se pudo guardar la sesión en la base de datos: {error}")
+        return
+    print(f"Sesión #{session_id} guardada en {db_path}")
 
 
 def main() -> int:
@@ -98,8 +112,8 @@ def main() -> int:
 
     while True:
         try:
-            # lstrip("﻿"): algunas terminales de Windows cuelan un BOM invisible.
-            user_text = input("Tú: ").strip().lstrip("﻿")
+            # lstrip("\ufeff"): algunas terminales de Windows cuelan un BOM invisible.
+            user_text = input("Tú: ").strip().lstrip("\ufeff")
         except (EOFError, KeyboardInterrupt):
             break
         if not user_text:
@@ -115,7 +129,9 @@ def main() -> int:
             return 1
 
     if not args.no_report:
-        show_report(session)
+        report = show_report(session)
+        if report:
+            store_report(report, settings.db_path)
     print("\n¡Hasta la próxima!")
     return 0
 

@@ -50,7 +50,7 @@ def _report_errors_tool(native_language: str, categories: list[str]) -> ToolPara
                 # Decidir primero "¿es correcto?" reduce los errores inventados.
                 "message_is_correct": {
                     "type": "boolean",
-                    "description": "True if a native speaker would accept the message as it is.",
+                    "description": "True only if the message has no mistakes at all.",
                 },
                 "errors": {
                     "type": "array",
@@ -135,8 +135,9 @@ Report the student's mistakes with the report_errors tool:
 - One item per mistake. Never group several mistakes into one item.
 - "original" contains only the wrong words, copied exactly from the message.
 - Ignore capital letters, punctuation and style.
-- Many messages are completely correct. Only report something if a native speaker would
-  clearly say it is wrong. When in doubt, do not report it.
+- Check every verb: its tense (words like "yesterday", "last" or "ago" need a past tense)
+  and its agreement with the subject ("he/she/it" needs "-s" or "doesn't").
+- Do not invent mistakes: a correct sentence is reported as correct.
 - Write every "explanation" in {self.native_language}.
 - First decide "message_is_correct". If it is true, "errors" must be [].
 - ALWAYS answer by calling report_errors, also when the message is correct.

@@ -16,5 +16,8 @@ dist/
 # Informes de sesión generados por el chat
 reports/
 
+# Base de datos local (tus sesiones y progreso)
+data/
+
 # Notas privadas para Claude (no se suben al repo)
 CLAUDE.md

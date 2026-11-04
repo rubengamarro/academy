@@ -42,7 +42,7 @@ def parse_skill_file(text: str) -> tuple[dict[str, str], str]:
     Solo admitimos `clave: valor` de una línea: suficiente para name y
     description sin depender de una librería YAML.
     """
-    lines = text.lstrip("﻿").splitlines()
+    lines = text.lstrip("\ufeff").splitlines()
     if not lines or lines[0].strip() != "---":
         raise ValueError("SKILL.md must start with a '---' frontmatter block.")
     try:

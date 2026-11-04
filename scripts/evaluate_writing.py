@@ -7,6 +7,7 @@ Run:
 """
 
 import argparse
+import sqlite3
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -15,6 +16,7 @@ import anthropic
 
 from academia.agents.examiner import ExaminerAgent
 from academia.config import load_settings
+from academia.db import Database
 from academia.llm import LLMClient
 from academia.report import render_evaluation, save_markdown
 from academia.rubric import exam_skill_names
@@ -50,7 +52,8 @@ def main() -> int:
 
     text = args.text_file.read_text(encoding="utf-8")
     task = args.task_file.read_text(encoding="utf-8") if args.task_file else ""
-    examiner = ExaminerAgent(LLMClient(load_settings(), max_tokens=2048), args.native_language)
+    settings = load_settings()
+    examiner = ExaminerAgent(LLMClient(settings, max_tokens=2048), args.native_language)
 
     print(f"Corrigiendo {args.text_file} con {args.exam}. Puede tardar un par de minutos...")
     try:
@@ -68,6 +71,12 @@ def main() -> int:
     print("\n" + markdown)
     filename = f"{datetime.now():%Y-%m-%d_%H%M%S}_{args.exam}.md"
     print(f"Corrección guardada en {save_markdown(markdown, filename)}")
+    try:
+        with Database(settings.db_path) as db:
+            evaluation_id = db.save_evaluation(evaluation, text, task)
+        print(f"Corrección #{evaluation_id} guardada en {settings.db_path}")
+    except sqlite3.Error as error:
+        print(f"AVISO: no se pudo guardar en la base de datos: {error}")
     return 0
 
 

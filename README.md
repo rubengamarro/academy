@@ -48,6 +48,26 @@ python scripts/evaluate_writing.py examples/b2_essay.txt --exam exam-b2-first-wr
 Un **subagente examinador** puntúa el texto con la rúbrica del examen (B2 First, C1 Advanced o
 IELTS Task 2), comenta cada criterio y calcula la nota final. La corrección se guarda en `reports/`.
 
+## Gramática a tu medida
+
+```bash
+python scripts/grammar.py                       # practica lo que más fallas
+python scripts/grammar.py --category article    # o elige una categoría
+```
+
+Un **subagente de gramática** crea ejercicios de opción múltiple sobre tu punto débil: la
+categoría en la que más errores has cometido en el chat. Usa como inspiración tus propios
+errores recientes. Respondes con la letra (a, b, c) o con la palabra, y el resultado se guarda.
+
+## Tu progreso
+
+```bash
+python scripts/progress.py --language English
+```
+
+Todo lo que haces (sesiones de chat, errores, ejercicios de gramática y correcciones de
+writing) se guarda en una base de datos SQLite (`data/academia.db`, configurable con `DB_PATH`).
+
 ## Skills
 
 Las skills viven en `skills/`: cada carpeta tiene un `SKILL.md` (nombre, descripción e
