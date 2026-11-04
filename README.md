@@ -29,6 +29,20 @@ python scripts/chat.py --language English --level B1
 El tutor habla solo en el idioma elegido, adapta el vocabulario al nivel (A1–C2) y termina cada
 respuesta con una pregunta. Comandos dentro del chat: `/reiniciar` (empezar de cero) y `/salir`.
 
+### Modo voz
+
+```bash
+pip install -e ".[voice]"                 # una sola vez
+python scripts/check_voice.py --play      # comprueba altavoces, Piper y Whisper
+python scripts/chat.py --voice            # pulsa Enter para hablar, Enter para terminar
+python scripts/chat.py --voice --slow     # el tutor habla más despacio
+```
+
+Todo es local y gratis: **faster-whisper** convierte tu voz en texto y **Piper** pone voz al
+tutor. La primera vez se descargan los modelos (~500 MB de Whisper en la caché de Hugging Face
+y ~60 MB por voz en `data/voices/`). En modo voz también puedes seguir escribiendo.
+Whisper está configurado para respetar tus errores al transcribir, para que el analista los vea.
+
 ### Informe de fin de sesión
 
 Al salir, un **subagente analista** revisa cada mensaje que has escrito y genera un informe con:

@@ -9,7 +9,14 @@ from academia import config
 def no_dotenv(monkeypatch: pytest.MonkeyPatch) -> None:
     # Evitamos que el .env real de la máquina influya en los tests.
     monkeypatch.setattr(config, "load_dotenv", lambda: None)
-    for name in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL", "DB_PATH"):
+    for name in (
+        "LLM_BASE_URL",
+        "LLM_API_KEY",
+        "LLM_MODEL",
+        "DB_PATH",
+        "WHISPER_MODEL",
+        "VOICES_DIR",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -19,6 +26,8 @@ def test_defaults_point_to_local_ollama() -> None:
     assert settings.llm_api_key == "ollama"
     assert settings.llm_model == "qwen3:8b"
     assert settings.db_path == "data/academia.db"
+    assert settings.whisper_model == "small"
+    assert settings.voices_dir == "data/voices"
 
 
 def test_env_vars_override_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
