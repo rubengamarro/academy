@@ -78,6 +78,22 @@ def test_resample_changes_length() -> None:
 # --- STT ---------------------------------------------------------------------------
 
 
+def test_decode_audio_resamples_an_upload_to_16khz_mono() -> None:
+    # Así llega el audio del navegador: un archivo (aquí un WAV de 22,05 kHz, 0,5 s).
+    import io
+
+    from academia.voice.stt import decode_audio
+    from academia.voice.wav import wav_bytes
+
+    tone = (0.3 * np.sin(np.linspace(0, 440 * 2 * np.pi * 0.5, 11025))).astype(np.float32)
+
+    audio = decode_audio(io.BytesIO(wav_bytes(tone, 22050)))
+
+    assert audio.dtype == np.float32
+    assert abs(audio.size - SAMPLE_RATE // 2) < 400  # ~0,5 s a 16 kHz
+    assert 0.2 < float(np.abs(audio).max()) <= 1.0
+
+
 def test_transcribe_joins_segments_and_asks_for_learner_mistakes() -> None:
     whisper = FakeWhisper("Yesterday I go", "to the beach.")
     stt = SpeechToText(language="en", model=whisper)

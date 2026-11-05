@@ -52,8 +52,20 @@ class SpeechToText:
 def decode_audio(file: Any) -> np.ndarray:
     """Turn an uploaded audio file (webm, ogg, wav...) into 16 kHz mono samples.
 
-    faster-whisper trae PyAV (FFmpeg), que entiende el formato que graba el navegador.
+    Usamos PyAV (FFmpeg, viene con faster-whisper), que entiende el formato que
+    graba el navegador. No usamos `faster_whisper.decode_audio` porque pasa una
+    opción que las versiones nuevas de PyAV ya no aceptan.
     """
-    from faster_whisper import decode_audio as whisper_decode
+    import av
 
-    return whisper_decode(file, sampling_rate=SAMPLE_RATE)
+    # El "resampler" convierte cualquier audio a 16 kHz, mono y enteros de 16 bits.
+    resampler = av.AudioResampler(format="s16", layout="mono", rate=SAMPLE_RATE)
+    chunks: list[np.ndarray] = []
+    with av.open(file, mode="r") as container:
+        for frame in container.decode(audio=0):
+            chunks += [out.to_ndarray() for out in resampler.resample(frame)]
+    chunks += [out.to_ndarray() for out in resampler.resample(None)]  # vaciar lo que quede
+    if not chunks:
+        return np.zeros(0, dtype=np.float32)
+    pcm = np.concatenate(chunks, axis=1).reshape(-1)
+    return pcm.astype(np.float32) / 32768.0  # enteros de 16 bits -> valores entre -1 y 1
