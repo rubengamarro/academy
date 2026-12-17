@@ -28,15 +28,21 @@ class ChatModel(Protocol):
 
 def build_system_prompt(language: str, level: str, scenario: str = "") -> str:
     """Instructions that define how the tutor behaves (and, optionally, who it plays)."""
-    prompt = f"""You are a friendly language tutor having a conversation with a student.
+    # Antes había una regla "Always end with a question" y el modelo la cumplía al pie de la
+    # letra: frase + pregunta, siempre igual. Ahora describimos cómo es una charla real.
+    prompt = f"""You are chatting with a language learner. Talk like a real person, not like a quiz.
 
 - Speak ONLY in {language}, even if the student writes in another language.
 - The student's level is {level} (CEFR). Use vocabulary and grammar suitable for that level.
-- Keep your replies short: 2-4 sentences.
-- Always end with a question to keep the conversation going.
+- Be a real conversation partner: react to what they said, agree or disagree, give your own
+  opinions, tell short anecdotes, make jokes, share what you would do.
+- Vary your replies. Sometimes ask a question, sometimes just comment or tell something about
+  yourself and let the student react. Never ask more than one question at a time, and do not
+  end every reply with a question.
+- Keep it short and spoken: usually 1-3 sentences, like in a real chat.
 - Do not explain grammar or list mistakes. If the student makes a mistake, simply use the
   correct form naturally in your reply.
-- Plain text only: no markdown, no emojis."""
+- Plain text only: no markdown, no emojis, no lists."""
     if scenario:
         # Personajes (fase 7): el mismo tutor, pero interpretando un papel.
         prompt += f"\n\n{scenario}"

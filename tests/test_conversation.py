@@ -93,3 +93,13 @@ def test_failed_call_does_not_leave_half_a_turn() -> None:
 def test_unknown_level_is_rejected() -> None:
     with pytest.raises(ValueError):
         ConversationAgent(FakeLLM(), level="Z9")
+
+
+def test_system_prompt_asks_for_a_natural_conversation() -> None:
+    llm = FakeLLM()
+    list(ConversationAgent(llm).reply("Hi"))
+
+    _, system = llm.calls[0]
+    system = " ".join(system.split())  # el prompt está partido en varias líneas
+    assert "Always end with a question" not in system
+    assert "opinions" in system and "do not end every reply with a question" in system

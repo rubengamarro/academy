@@ -32,6 +32,7 @@ class Character:
     scene: str  # para la web (español)
     role: str  # para el modelo (inglés)
     goal: str  # para el modelo (inglés)
+    personality: str = ""  # opiniones y manías del personaje (inglés), para que no suene robótico
 
 
 @dataclass(frozen=True)
@@ -64,18 +65,22 @@ class Cast:
 
     def character_scenario(self, character: Character) -> str:
         """The role-play part of the conversation agent's system prompt."""
-        return (
+        scenario = (
             f"{self.instructions}\n\nYour character: you are {character.name}, {character.role}.\n"
             f"The scene: {character.goal}"
         )
+        if character.personality:
+            scenario += f"\nYour personality: {character.personality}"
+        return scenario
 
     def mascot_scenario(self, language: Language, topic: Topic) -> str:
         animal = MASCOT_ANIMALS.get(language.mascot, language.mascot)
         return (
             f"You are {language.mascot_name}, a cheerful {animal} and the {language.name} mascot "
             f"of a language academy. You are a warm conversation partner, not a teacher.\n"
-            f"Talk with the student about {topic.prompt}. Share small opinions and stories of "
-            f"your own, and ask about theirs."
+            f"Talk with the student about {topic.prompt}. You have strong (but friendly) tastes "
+            f"and plenty of funny stories from your life as a {animal}: share them, disagree "
+            f"sometimes, and let the conversation flow instead of interviewing the student."
         )
 
 

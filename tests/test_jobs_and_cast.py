@@ -62,3 +62,16 @@ def test_scenarios_mention_the_character_and_the_mascot() -> None:
 
     assert "Grant" in character and "Stay in character" in character
     assert "Pere" in mascot and "Catalan donkey" in mascot and "food" in mascot
+
+
+def test_every_character_has_a_personality_in_its_scenario() -> None:
+    cast = load_cast()
+
+    for character in cast.characters:
+        assert character.personality, f"{character.id} has no personality"
+        assert character.personality in cast.character_scenario(character)
+
+
+def test_role_play_rules_no_longer_force_a_question() -> None:
+    # Con "Always end with a question" el modelo sonaba robótico (prueba de Rubén con Leo).
+    assert "Always end with a question" not in load_cast().instructions
