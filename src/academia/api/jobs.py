@@ -125,6 +125,12 @@ class JobManager:
                 job.error = _friendly_error(error)
             return
         with job.lock:
+            if job.cancel_requested:
+                # La llamada al modelo no se puede cortar a medias: si terminó después
+                # de cancelar, tiramos el resultado (nadie lo espera ya).
+                job.status = "cancelled"
+                job.message = "Cancelado"
+                return
             job.status = "done"
             job.progress = 1.0
             job.result = result

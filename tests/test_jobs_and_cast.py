@@ -93,6 +93,24 @@ def test_a_running_job_stops_at_its_next_progress_report() -> None:
     assert result["status"] == "cancelled" and result["result"] is None
 
 
+def test_a_job_cancelled_during_its_last_step_gives_no_result() -> None:
+    manager = JobManager()
+    started = threading.Event()
+    gate = threading.Event()
+
+    def task(report):  # noqa: ANN001, ANN202
+        started.set()
+        gate.wait(5)  # p. ej. la llamada al modelo, que no se puede cortar
+        return "resultado que ya nadie quiere"
+
+    job = manager.submit(task)
+    started.wait(5)
+    manager.cancel(job.id)
+    gate.set()
+
+    assert wait_for(job)["status"] == "cancelled"
+
+
 def test_cast_has_characters_and_topics() -> None:
     cast = load_cast()
 

@@ -118,6 +118,7 @@ def grammar(
             taxonomy=taxonomy,
         )
         exercises = agent.create_exercises(category, data.count, mistakes)
+        report(0.95, "Barajando las opciones...")  # si lo cancelaron, aquí se detiene
         return {
             "category": category,
             "label": taxonomy.labels.get(category, category),
