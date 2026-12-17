@@ -1,0 +1,155 @@
+# Eval del analista: frases con sus errores conocidos (etiquetados a mano).
+#
+# - `wrong`: las palabras incorrectas tal como están en la frase.
+# - `category`: el código de la skill error-taxonomy.
+# - Las frases sin errores (`errors = []`) sirven para medir los falsos positivos.
+#
+# Ejecutar: python scripts/eval_analyst.py
+
+language = "English"
+level = "B1"
+native_language = "Spanish"
+
+# --- Frases con errores --------------------------------------------------------
+
+[[cases]]
+text = "Yesterday I go to the beach with my friends."
+errors = [{ wrong = "go", category = "verb_tense" }]
+
+[[cases]]
+text = "I live in Madrid since 2019."
+errors = [{ wrong = "live", category = "verb_tense" }]
+
+[[cases]]
+text = "Last summer we visit my grandparents in the village."
+errors = [{ wrong = "visit", category = "verb_tense" }]
+
+[[cases]]
+text = "She work in a hospital near my house."
+errors = [{ wrong = "work", category = "subject_verb_agreement" }]
+
+[[cases]]
+text = "The water were very cold this morning."
+errors = [{ wrong = "were", category = "subject_verb_agreement" }]
+
+[[cases]]
+text = "My brother don't like football."
+errors = [{ wrong = "don't", category = "subject_verb_agreement" }]
+
+[[cases]]
+text = "I have two childs and a dog."
+errors = [{ wrong = "childs", category = "noun_number" }]
+
+[[cases]]
+text = "I go to the gym every days."
+errors = [{ wrong = "every days", category = "noun_number" }]
+
+[[cases]]
+text = "My sister is teacher in a primary school."
+errors = [{ wrong = "is teacher", category = "article" }]
+
+[[cases]]
+text = "I think the life is very expensive in this city."
+errors = [{ wrong = "the life", category = "article" }]
+
+[[cases]]
+text = "It depends of the weather."
+errors = [{ wrong = "of", category = "preposition" }]
+
+[[cases]]
+text = "We arrived to London at night."
+errors = [{ wrong = "to", category = "preposition" }]
+
+[[cases]]
+text = "I like very much the pizza."
+errors = [
+    { wrong = "like very much the pizza", category = "word_order" },
+    { wrong = "the pizza", category = "article" },
+]
+
+[[cases]]
+text = "She speaks very well English."
+errors = [{ wrong = "speaks very well English", category = "word_order" }]
+
+[[cases]]
+text = "I need to do a decision about my job."
+errors = [{ wrong = "do", category = "vocabulary" }]
+
+[[cases]]
+text = "My father is very sympathetic, everybody likes him."
+errors = [{ wrong = "sympathetic", category = "vocabulary" }]
+
+[[cases]]
+text = "I recieved your message yesterday."
+errors = [{ wrong = "recieved", category = "spelling" }]
+
+[[cases]]
+text = "Tomorrow I will go to the cinema with my freinds."
+errors = [{ wrong = "freinds", category = "spelling" }]
+
+[[cases]]
+text = "Yesterday my friend and me goes to a concert and we has a great time."
+errors = [
+    { wrong = "goes", category = "verb_tense" },
+    { wrong = "has", category = "verb_tense" },
+]
+
+[[cases]]
+text = "When I was child I was living in a small town and I didn't went to school by bus."
+errors = [
+    { wrong = "was child", category = "article" },
+    { wrong = "didn't went", category = "verb_tense" },
+]
+
+[[cases]]
+text = "People is very friendly here and the foods are delicious."
+errors = [
+    { wrong = "is", category = "subject_verb_agreement" },
+    { wrong = "foods", category = "noun_number" },
+]
+
+[[cases]]
+text = "I am agree with you about this problem."
+errors = [{ wrong = "am agree", category = "other" }]
+
+# --- Frases correctas (no debería marcar nada) ---------------------------------
+
+[[cases]]
+text = "Yesterday I went to the beach with my friends."
+errors = []
+
+[[cases]]
+text = "I have lived in Madrid since 2019."
+errors = []
+
+[[cases]]
+text = "She works in a hospital near my house."
+errors = []
+
+[[cases]]
+text = "I really like pizza, especially with mushrooms."
+errors = []
+
+[[cases]]
+text = "We arrived in London late at night."
+errors = []
+
+[[cases]]
+text = "My sister is a teacher in a primary school."
+errors = []
+
+[[cases]]
+text = "I need to make a decision about my job."
+errors = []
+
+[[cases]]
+text = "If I had more time, I would learn to play the guitar."
+errors = []
+
+[[cases]]
+text = "Could you tell me where the station is, please?"
+errors = []
+
+[[cases]]
+text = "I don't think it's going to rain today."
+errors = []
