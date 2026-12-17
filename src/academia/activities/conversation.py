@@ -134,8 +134,8 @@ def finish_conversation(session: TutoringSession, db_path: str) -> SessionReport
 
     print(f"\nPreparando tu informe ({len(session.turns)} mensajes). Puede tardar un poco...")
 
-    def on_progress(number: int, total: int) -> None:
-        print(f"  Analizando mensaje {number}/{total}...", flush=True)
+    def on_progress(done: int, total: int) -> None:
+        print(f"  Mensajes revisados: {done}/{total}...", flush=True)
 
     try:
         report = session.finish(on_progress)

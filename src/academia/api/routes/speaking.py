@@ -169,9 +169,14 @@ def finish(session_id: str, request: Request, settings: SettingsDep) -> dict[str
         if total == 0:
             return {"report": None, "xp": None}
 
-        def on_progress(number: int, count: int) -> None:
-            # "number - 0.5": mientras analiza un mensaje, la barra ya marca medio paso.
-            report((number - 0.5) / (count + 1), f"Analizando tu mensaje {number} de {count}...")
+        def on_progress(done: int, count: int) -> None:
+            # El analista revisa los mensajes por lotes; al acabar queda el resumen final.
+            message = (
+                "Escribiendo tus consejos..."
+                if done == count
+                else f"Revisando tus mensajes ({done} de {count} listos)..."
+            )
+            report(0.05 + 0.8 * done / count, message)
 
         result = speaking.session.finish(on_progress)
         report(0.95, "Guardando tu progreso...")

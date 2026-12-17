@@ -34,9 +34,15 @@ def test_turns_survive_a_conversation_restart() -> None:
     assert [t.student_text for t in session.turns] == ["first", "second"]
 
 
-def test_finish_analyzes_every_message_and_adds_feedback() -> None:
-    go_error = {"original": "go", "correction": "went", "explanation": "x", "category": "grammar"}
-    llm = FakeLLM(tool_results=[{"errors": [go_error]}, {"errors": []}, FEEDBACK])
+def test_finish_analyzes_all_messages_in_one_batch_and_adds_feedback() -> None:
+    go_error = {
+        "message": 1,
+        "original": "go",
+        "correction": "went",
+        "explanation": "x",
+        "category": "grammar",
+    }
+    llm = FakeLLM(tool_results=[{"errors": [go_error]}, FEEDBACK])
     session = make_session(llm)
     list(session.send("I go"))
     list(session.send("Fine"))
@@ -44,21 +50,17 @@ def test_finish_analyzes_every_message_and_adds_feedback() -> None:
 
     report = session.finish(on_progress=lambda n, total: progress.append((n, total)))
 
-    assert progress == [(1, 2), (2, 2)]
+    assert progress == [(0, 2), (2, 2)]
     assert report.category_labels["verb_tense"] == "Tiempo verbal"  # de la skill
     assert [len(a.errors) for a in report.analyses] == [1, 0]
     assert report.feedback is not None and report.feedback.summary == "Bien."
-    # 2 análisis + 1 feedback = 3 llamadas al analista
-    assert [tool["name"] for _, tool, _ in llm.tool_calls] == [
-        "report_errors",
-        "report_errors",
-        "give_feedback",
-    ]
+    # 1 lote con los 2 mensajes + 1 feedback = 2 llamadas (antes eran 3)
+    assert [tool["name"] for _, tool, _ in llm.tool_calls] == ["report_errors", "give_feedback"]
 
 
-def test_a_failed_analysis_is_marked_and_the_rest_continue() -> None:
+def test_a_failed_batch_is_marked_and_the_rest_continue() -> None:
     llm = FakeLLM(tool_results=[ValueError("no tool call"), {"errors": []}, FEEDBACK])
-    session = make_session(llm)
+    session = TutoringSession(ConversationAgent(llm), AnalystAgent(llm, batch_size=1))
     list(session.send("one"))
     list(session.send("two"))
 

@@ -5,16 +5,15 @@ agente: el tutor en cada turno y el analista al terminar. Más adelante un
 orquestador podrá tomar esas decisiones.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 
-from academia.agents.analyst import AnalystAgent
+from academia.agents.analyst import AnalystAgent, ProgressCallback
 from academia.agents.conversation import ConversationAgent
 from academia.report import MessageAnalysis, SessionReport
 
-# Se llama con (mensaje actual, total) para poder mostrar el progreso.
-ProgressCallback = Callable[[int, int], None]
+__all__ = ["ProgressCallback", "TutoringSession", "Turn"]
 
 
 @dataclass(frozen=True)
@@ -53,12 +52,19 @@ class TutoringSession:
         return self.tutor.start()
 
     def finish(self, on_progress: ProgressCallback | None = None) -> SessionReport:
-        """Delegate each student message to the analyst and build the report."""
-        analyses: list[MessageAnalysis] = []
-        for number, turn in enumerate(self.turns, start=1):
-            if on_progress:
-                on_progress(number, len(self.turns))
-            analyses.append(self._analyze(turn))
+        """Delegate the student messages to the analyst (in batches) and build the report."""
+        results = self.analyst.analyze_all(
+            [turn.student_text for turn in self.turns],
+            [turn.tutor_context for turn in self.turns],
+            on_progress,
+        )
+        # `None` = el modelo no devolvió el formato esperado para ese lote: lo marcamos.
+        analyses = [
+            MessageAnalysis(turn.student_text, errors=(), failed=True)
+            if errors is None
+            else MessageAnalysis(turn.student_text, errors=tuple(errors))
+            for turn, errors in zip(self.turns, results, strict=True)
+        ]
 
         feedback = None
         if analyses:
@@ -77,11 +83,3 @@ class TutoringSession:
             feedback=feedback,
             category_labels=self.analyst.taxonomy.labels,
         )
-
-    def _analyze(self, turn: Turn) -> MessageAnalysis:
-        try:
-            errors = self.analyst.analyze(turn.student_text, turn.tutor_context)
-        except ValueError:
-            # El modelo no devolvió el formato esperado: lo marcamos y seguimos.
-            return MessageAnalysis(turn.student_text, errors=(), failed=True)
-        return MessageAnalysis(turn.student_text, errors=tuple(errors))

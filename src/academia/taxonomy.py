@@ -38,12 +38,20 @@ class ErrorTaxonomy:
         code = code.strip().lower()
         return code if code in self.codes else FALLBACK_CATEGORY
 
-    def to_prompt(self) -> str:
-        """Text to put in a system prompt so the model knows the categories."""
+    def to_prompt(self, compact: bool = False) -> str:
+        """Text to put in a system prompt so the model knows the categories.
+
+        `compact=True` deja un solo ejemplo por categoría: menos tokens que leer en cada
+        llamada (en CPU, cada token del prompt también cuesta tiempo).
+        """
         lines = [self.instructions, ""]
         for category in self.categories:
+            examples = category.examples[:1] if compact else category.examples
+            if compact and examples:
+                lines.append(f"- {category.code}: {category.description} (e.g. {examples[0]})")
+                continue
             lines.append(f"- {category.code}: {category.description}")
-            lines += [f"    e.g. {example}" for example in category.examples]
+            lines += [f"    e.g. {example}" for example in examples]
         return "\n".join(lines)
 
 

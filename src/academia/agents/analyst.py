@@ -5,6 +5,7 @@ propio contexto. No conversa con el alumno: recibe una tarea concreta
 (analiza este mensaje), la resuelve y devuelve datos estructurados.
 """
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -43,21 +44,21 @@ class Feedback:
 def _report_errors_tool(native_language: str, categories: list[str]) -> ToolParam:
     return {
         "name": "report_errors",
-        "description": "Report every mistake found in the student's message.",
+        "description": "Report every mistake found in the student's numbered messages.",
         "input_schema": {
             "type": "object",
             "properties": {
-                # Decidir primero "¿es correcto?" reduce los errores inventados.
-                "message_is_correct": {
-                    "type": "boolean",
-                    "description": "True only if the message has no mistakes at all.",
-                },
                 "errors": {
                     "type": "array",
-                    "description": "One item per mistake. Empty list if the message is correct.",
+                    "description": "One item per mistake. Empty list if every message is correct.",
                     "items": {
                         "type": "object",
                         "properties": {
+                            # Con varias frases por llamada, cada error dice de cuál es.
+                            "message": {
+                                "type": "integer",
+                                "description": "Number of the message that has the mistake.",
+                            },
                             "original": {
                                 "type": "string",
                                 "description": "Only the wrong words, copied exactly.",
@@ -72,11 +73,17 @@ def _report_errors_tool(native_language: str, categories: list[str]) -> ToolPara
                             },
                             "category": {"type": "string", "enum": categories},
                         },
-                        "required": ["original", "correction", "explanation", "category"],
+                        "required": [
+                            "message",
+                            "original",
+                            "correction",
+                            "explanation",
+                            "category",
+                        ],
                     },
                 },
             },
-            "required": ["message_is_correct", "errors"],
+            "required": ["errors"],
         },
     }
 
@@ -108,8 +115,16 @@ def _feedback_tool(native_language: str) -> ToolParam:
     }
 
 
+# Cuántas frases se analizan en cada llamada. Antes era 1: cada frase pagaba el prompt
+# entero (instrucciones + taxonomía). Con lotes, ese coste fijo se reparte.
+BATCH_SIZE = 5
+
+# Se llama con (mensajes analizados hasta ahora, total) para mostrar el progreso.
+ProgressCallback = Callable[[int, int], None]
+
+
 class AnalystAgent:
-    """Analyses student messages one by one and summarises the session."""
+    """Analyses student messages in small batches and summarises the session."""
 
     def __init__(
         self,
@@ -118,6 +133,7 @@ class AnalystAgent:
         level: str = "B1",
         native_language: str = "Spanish",
         taxonomy: ErrorTaxonomy | None = None,
+        batch_size: int = BATCH_SIZE,
     ) -> None:
         self.llm = llm
         self.language = language
@@ -125,34 +141,71 @@ class AnalystAgent:
         self.native_language = native_language
         # La skill de taxonomía aporta las categorías y cómo usarlas.
         self.taxonomy = taxonomy or load_error_taxonomy()
+        self.batch_size = max(1, batch_size)
 
     def analyze(self, student_text: str, tutor_context: str = "") -> list[LanguageError]:
         """Return the mistakes found in one student message."""
-        system = f"""You are an expert {self.language} teacher. You analyse messages written by a
-{self.level} (CEFR) student whose native language is {self.native_language}.
+        return self.analyze_batch([student_text], [tutor_context])[0]
 
-Report the student's mistakes with the report_errors tool:
-- One item per mistake. Never group several mistakes into one item.
-- "original" contains only the wrong words, copied exactly from the message.
-- Ignore capital letters, punctuation and style.
-- Check every verb: its tense (words like "yesterday", "last" or "ago" need a past tense)
-  and its agreement with the subject ("he/she/it" needs "-s" or "doesn't").
-- Do not invent mistakes: a correct sentence is reported as correct.
-- Write every "explanation" in {self.native_language}.
-- First decide "message_is_correct". If it is true, "errors" must be [].
-- ALWAYS answer by calling report_errors, also when the message is correct.
-  Never answer with plain text.
-
-{self.taxonomy.to_prompt()}"""
-        prompt = f'Student wrote: "{student_text}"'
-        if tutor_context:
-            prompt = f'Tutor said: "{tutor_context}"\n{prompt}'
+    def analyze_batch(
+        self, texts: Sequence[str], contexts: Sequence[str] | None = None
+    ) -> list[list[LanguageError]]:
+        """Analyse several messages in ONE call. Returns one list of errors per message."""
+        if not texts:
+            return []
+        contexts = list(contexts or [])
+        lines = []
+        for number, text in enumerate(texts, start=1):
+            context = contexts[number - 1] if number <= len(contexts) else ""
+            if context:
+                lines.append(f'{number}. (Tutor had said: "{context}")\n   Student: "{text}"')
+            else:
+                lines.append(f'{number}. Student: "{text}"')
+        prompt = "Check these messages one by one:\n\n" + "\n".join(lines)
         result = self.llm.call_tool(
             [{"role": "user", "content": prompt}],
             _report_errors_tool(self.native_language, self.taxonomy.codes),
-            system=system,
+            system=self._system_prompt(),
         )
-        return _parse_errors(result, self.taxonomy)
+        return _parse_errors(result, self.taxonomy, texts)
+
+    def analyze_all(
+        self,
+        texts: Sequence[str],
+        contexts: Sequence[str] | None = None,
+        on_progress: ProgressCallback | None = None,
+    ) -> list[list[LanguageError] | None]:
+        """Analyse any number of messages in batches. `None` = that batch failed."""
+        contexts = list(contexts or [""] * len(texts))
+        results: list[list[LanguageError] | None] = []
+        for start in range(0, len(texts), self.batch_size):
+            if on_progress:
+                on_progress(start, len(texts))
+            batch = list(texts[start : start + self.batch_size])
+            try:
+                results += self.analyze_batch(batch, contexts[start : start + self.batch_size])
+            except ValueError:
+                # El modelo no devolvió el formato esperado: marcamos el lote y seguimos.
+                results += [None] * len(batch)
+        if on_progress:
+            on_progress(len(texts), len(texts))
+        return results
+
+    def _system_prompt(self) -> str:
+        return f"""You are an expert {self.language} teacher. You check messages written by a
+{self.level} (CEFR) student whose native language is {self.native_language}.
+
+Report EVERY mistake with the report_errors tool. Go through the messages one by one and
+check, word by word: verb tenses and forms, subject-verb agreement, articles, prepositions,
+plurals, word order, word choice, spelling and missing or extra words.
+- One item per mistake, with the number of the message it belongs to.
+- "original" contains only the wrong words, copied exactly from the message.
+- Ignore capital letters, punctuation and style.
+- Do not invent mistakes: if a message is correct, report nothing for it.
+- Write every "explanation" in {self.native_language}.
+- ALWAYS answer by calling report_errors (with an empty list if everything is correct).
+
+{self.taxonomy.to_prompt(compact=True)}"""
 
     def give_feedback(self, student_messages: list[str], errors: list[LanguageError]) -> Feedback:
         """Write overall feedback for the whole session."""
@@ -182,15 +235,15 @@ pronunciation, accent or speaking."""
         )
 
 
-def _parse_errors(result: dict[str, Any], taxonomy: ErrorTaxonomy) -> list[LanguageError]:
-    """Turn the tool input into `LanguageError`s, skipping anything malformed.
+def _parse_errors(
+    result: dict[str, Any], taxonomy: ErrorTaxonomy, texts: Sequence[str]
+) -> list[list[LanguageError]]:
+    """Turn the tool input into one list of `LanguageError`s per message.
 
     Un modelo pequeño no siempre respeta el esquema al 100 %, así que
     validamos nosotros en vez de fiarnos.
     """
-    if result.get("message_is_correct") is True:
-        return []
-    errors: list[LanguageError] = []
+    per_message: list[list[LanguageError]] = [[] for _ in texts]
     items = result.get("errors")
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict):
@@ -199,7 +252,10 @@ def _parse_errors(result: dict[str, Any], taxonomy: ErrorTaxonomy) -> list[Langu
         correction = str(item.get("correction", "")).strip()
         if not original or not correction or original == correction:
             continue
-        errors.append(
+        index = _message_index(item.get("message"), original, texts)
+        if index is None:
+            continue
+        per_message[index].append(
             LanguageError(
                 original=original,
                 correction=correction,
@@ -207,7 +263,27 @@ def _parse_errors(result: dict[str, Any], taxonomy: ErrorTaxonomy) -> list[Langu
                 category=taxonomy.normalize(str(item.get("category", ""))),
             )
         )
-    return errors
+    return per_message
+
+
+def _message_index(number: Any, original: str, texts: Sequence[str]) -> int | None:
+    """Which message an error belongs to (0-based), or None if we can't tell.
+
+    Nos fiamos del número si las palabras están en ese mensaje; si no, buscamos el
+    mensaje que contiene esas palabras (el modelo a veces se equivoca de número).
+    """
+    if len(texts) == 1:
+        return 0
+    wanted = original.lower()
+    if isinstance(number, int) and 1 <= number <= len(texts):
+        if wanted in texts[number - 1].lower():
+            return number - 1
+    for index, text in enumerate(texts):
+        if wanted in text.lower():
+            return index
+    if isinstance(number, int) and 1 <= number <= len(texts):
+        return number - 1
+    return None
 
 
 def _as_text_tuple(value: Any) -> tuple[str, ...]:

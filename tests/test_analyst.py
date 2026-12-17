@@ -74,12 +74,60 @@ def test_malformed_items_are_skipped() -> None:
     assert [e.original for e in errors] == ["every days"]
 
 
-def test_message_marked_correct_ignores_listed_errors() -> None:
+def test_analyze_batch_sends_numbered_messages_in_one_call() -> None:
+    llm = FakeLLM(tool_results=[{"errors": []}])
+
+    AnalystAgent(llm).analyze_batch(["I go home.", "She like it."], ["Where?", ""])
+
+    assert len(llm.tool_calls) == 1
+    prompt = str(llm.tool_calls[0][0][0]["content"])
+    assert '1. (Tutor had said: "Where?")' in prompt
+    assert '2. Student: "She like it."' in prompt
+
+
+def test_batch_errors_go_to_the_message_that_contains_them() -> None:
     llm = FakeLLM(
-        tool_results=[{"message_is_correct": True, "errors": [error_item("cook", "make")]}]
+        tool_results=[
+            {
+                "errors": [
+                    {**error_item("like", "likes"), "message": 2},
+                    # número equivocado: "go" está en el mensaje 1, no en el 2
+                    {**error_item("go", "went"), "message": 2},
+                    # sin número: se busca el mensaje que contiene esas palabras
+                    error_item("childs", "children"),
+                    # número inválido y palabras que no aparecen: se descarta
+                    {**error_item("xyz", "abc"), "message": 9},
+                ]
+            }
+        ]
     )
 
-    assert AnalystAgent(llm).analyze("I will cook pasta.") == []
+    errors = AnalystAgent(llm).analyze_batch(["I go home.", "She like it.", "Two childs."])
+
+    assert [[e.original for e in message] for message in errors] == [["go"], ["like"], ["childs"]]
+
+
+def test_analyze_all_splits_into_batches_and_marks_failures() -> None:
+    llm = FakeLLM(tool_results=[{"errors": []}, ValueError("no tool call")])
+    progress: list[tuple[int, int]] = []
+
+    results = AnalystAgent(llm, batch_size=2).analyze_all(
+        ["a", "b", "c"], on_progress=lambda done, total: progress.append((done, total))
+    )
+
+    assert results == [[], [], None]
+    assert progress == [(0, 3), (2, 3), (3, 3)]
+
+
+def test_system_prompt_uses_the_compact_taxonomy() -> None:
+    llm = FakeLLM(tool_results=[{}])
+
+    AnalystAgent(llm).analyze("Hello.")
+
+    system = llm.tool_calls[0][2]
+    # Un solo ejemplo por categoría: el segundo ejemplo de verb_tense ya no aparece.
+    assert "Yesterday I go to the beach" in system
+    assert "I live here since 2020" not in system
 
 
 def test_unknown_category_becomes_other() -> None:

@@ -37,7 +37,7 @@ def test_correct_text_analyses_every_sentence() -> None:
         "category": "verb_tense",
     }
     feedback = {"summary": "Bien.", "strengths": [], "tips": []}
-    llm = FakeLLM(tool_results=[{"errors": [go]}, {"errors": []}, feedback])
+    llm = FakeLLM(tool_results=[{"errors": [go]}, feedback])
     text = "Yesterday I go home. It was nice."
 
     correction = correct_text(AnalystAgent(llm), text)
@@ -49,8 +49,14 @@ def test_correct_text_analyses_every_sentence() -> None:
 
 
 def test_free_writing_becomes_a_session_with_errors_per_sentence() -> None:
-    go = {"original": "go", "correction": "went", "explanation": "", "category": "verb_tense"}
-    llm = FakeLLM(tool_results=[{"errors": []}, {"errors": [go]}, {}])
+    go = {
+        "message": 2,
+        "original": "go",
+        "correction": "went",
+        "explanation": "",
+        "category": "verb_tense",
+    }
+    llm = FakeLLM(tool_results=[{"errors": [go]}, {}])
     correction = correct_text(AnalystAgent(llm), "Hello there. Yesterday I go.")
 
     report = as_session_report(correction, "English", "B1")

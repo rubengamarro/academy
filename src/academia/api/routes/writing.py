@@ -78,8 +78,13 @@ def free(
     )
 
     def task(report: Report) -> dict[str, Any]:
-        def on_progress(number: int, total: int) -> None:
-            report((number - 0.5) / (total + 1), f"Leyendo tu frase {number} de {total}...")
+        def on_progress(done: int, total: int) -> None:
+            message = (
+                "Escribiendo tus consejos..."
+                if done == total
+                else f"Leyendo tus frases ({done} de {total} listas)..."
+            )
+            report(0.05 + 0.8 * done / max(total, 1), message)
 
         correction = correct_text(analyst, data.text, on_progress)
         report(0.95, "Guardando tu progreso...")

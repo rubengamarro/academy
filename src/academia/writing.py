@@ -1,8 +1,9 @@
 """Free writing correction: find each mistake AND where it is in the text.
 
-El analista trabaja frase a frase (con frases cortas acierta más). Luego
-buscamos cada error dentro de su frase para saber su posición exacta en el
-texto completo: así la web puede subrayarlo justo donde está.
+Partimos el texto en frases numeradas y el analista las revisa por lotes (varias en
+cada llamada, y cada error dice en qué frase está). Luego buscamos cada error dentro
+de su frase para saber su posición exacta en el texto completo: así la web puede
+subrayarlo justo donde está.
 """
 
 import re
@@ -78,15 +79,12 @@ def correct_text(
 ) -> FreeCorrection:
     sentences = split_sentences(text)
     analysed = sentences[:MAX_SENTENCES]
+    # Las frases van por lotes al analista (varias en cada llamada).
+    results = analyst.analyze_all([s.text for s in analysed], on_progress=on_progress)
     located: list[LocatedError] = []
-    for number, sentence in enumerate(analysed, start=1):
-        if on_progress:
-            on_progress(number, len(analysed))
-        try:
-            errors = analyst.analyze(sentence.text)
-        except ValueError:
-            errors = []  # el modelo no devolvió el formato esperado: seguimos con la siguiente
-        located += locate(sentence, errors, number - 1)
+    for index, (sentence, errors) in enumerate(zip(analysed, results, strict=True)):
+        # `None` = el modelo no devolvió el formato esperado para ese lote: sin subrayados.
+        located += locate(sentence, errors or [], index)
 
     feedback = None
     if analysed:
