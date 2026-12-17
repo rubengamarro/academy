@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useState } from "react";
-import { api, waitForJob, type ExamResult, type ExamTask, type Job, type WritingExam } from "../../api";
+import { api, JobCancelledError, waitForJob, type ExamResult, type ExamTask, type Job, type WritingExam } from "../../api";
 import { Button } from "../../components/Button";
 import { burstConfetti } from "../../components/Celebrations";
 import { JobProgress } from "../../components/JobProgress";
@@ -9,6 +9,7 @@ import { ProgressBar, ProgressRing } from "../../components/ProgressBar";
 import { useCourse } from "../../lib/course";
 import { countWords } from "../../lib/highlight";
 import { useAsync } from "../../lib/useAsync";
+import { useCancellable } from "../../lib/useCancellable";
 
 const EXAM_STYLE: Record<string, { emoji: string; bg: string }> = {
   "exam-b2-first-writing": { emoji: "🥈", bg: "bg-sky-500" },
@@ -33,6 +34,7 @@ export function ExamWriting({ initialExam }: { initialExam?: string }) {
   const [working, setWorking] = useState(false);
   const [result, setResult] = useState<ExamResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const waiting = useCancellable();
 
   if (!exam && exams && initialExam) {
     const preset = exams.find((item) => item.skill === initialExam);
@@ -51,18 +53,18 @@ export function ExamWriting({ initialExam }: { initialExam?: string }) {
         task: task?.prompt ?? "",
         text,
       });
-      const done = await waitForJob<ExamResult>(job_id, setJob);
+      const done = await waitForJob<ExamResult>(job_id, setJob, waiting.next());
       setResult(done);
       if (done.final_score / done.max_final_score >= 0.75) burstConfetti();
       reward(done.xp);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (!(err instanceof JobCancelledError)) setError(err instanceof Error ? err.message : String(err));
     } finally {
       setWorking(false);
     }
   }
 
-  if (working) return <JobProgress job={job} mascot={language.mascot} title="Corrigiendo como en el examen" lines={LINES} />;
+  if (working) return <JobProgress job={job} mascot={language.mascot} title="Corrigiendo como en el examen" lines={LINES} onCancel={waiting.cancel} />;
   if (result) {
     return (
       <ExamResultView

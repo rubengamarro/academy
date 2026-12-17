@@ -1,8 +1,9 @@
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import {
   api,
+  JobCancelledError,
   waitForJob,
   type ExamGrade,
   type GrammarAnswer,
@@ -19,6 +20,7 @@ import { ProgressRing } from "../../components/ProgressBar";
 import { useCourse } from "../../lib/course";
 import { sounds } from "../../lib/sounds";
 import { useAsync } from "../../lib/useAsync";
+import { useCancellable } from "../../lib/useCancellable";
 import { GrammarSession } from "./GrammarSession";
 import { MockExamView } from "./MockExamView";
 
@@ -49,6 +51,30 @@ export function PracticePage() {
   const [level, setLevel] = useState(LEVELS.includes(focus) ? focus : dashboard.cefr_level);
   const categories = useAsync(() => api.grammarCategories(profileId, language.code), [profileId, language.code]);
   const history = useAsync(() => api.examHistory(profileId, language.code), [profileId, language.code]);
+  const waiting = useCancellable();
+  // La siguiente ronda se pide mientras el alumno hace la actual (el modelo estaría parado).
+  const nextRound = useRef<{ category: string; count: number; jobId: string } | null>(null);
+
+  function dropNextRound() {
+    if (nextRound.current) void api.cancelJob(nextRound.current.jobId).catch(() => undefined);
+    nextRound.current = null;
+  }
+  useEffect(() => dropNextRound, []); // al salir de la página no dejamos trabajo en la cola
+
+  async function prepareNextRound(category: string) {
+    dropNextRound();
+    try {
+      const { job_id } = await api.startGrammar({ profile_id: profileId, language: language.code, category, count });
+      nextRound.current = { category, count, jobId: job_id };
+    } catch {
+      /* solo es una ayuda: si falla, la ronda se pedirá al pulsar el botón */
+    }
+  }
+
+  function backToMenu() {
+    dropNextRound();
+    setView({ name: "menu" });
+  }
 
   async function startGrammar(category: string | null) {
     sounds.pop();
@@ -56,10 +82,20 @@ export function PracticePage() {
     setJob(null);
     setView({ name: "loading", title: "Preparando tus ejercicios", lines: GRAMMAR_LINES });
     try {
-      const { job_id } = await api.startGrammar({ profile_id: profileId, language: language.code, category, count });
-      setView({ name: "grammar", set: await waitForJob<GrammarSet>(job_id, setJob) });
+      const ready = nextRound.current;
+      let jobId: string;
+      if (ready && ready.category === category && ready.count === count) {
+        jobId = ready.jobId; // ya estaba en marcha (o terminada)
+        nextRound.current = null;
+      } else {
+        dropNextRound();
+        jobId = (await api.startGrammar({ profile_id: profileId, language: language.code, category, count })).job_id;
+      }
+      const set = await waitForJob<GrammarSet>(jobId, setJob, waiting.next());
+      setView({ name: "grammar", set });
+      void prepareNextRound(set.category);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (!(err instanceof JobCancelledError)) setError(err instanceof Error ? err.message : String(err));
       setView({ name: "menu" });
     }
   }
@@ -79,14 +115,15 @@ export function PracticePage() {
 
   async function startExam() {
     sounds.pop();
+    dropNextRound(); // el simulacro no debe esperar detrás de una ronda que nadie ha pedido
     setError(null);
     setJob(null);
     setView({ name: "loading", title: `Preparando tu simulacro ${level}`, lines: EXAM_LINES });
     try {
       const { job_id } = await api.createExam({ profile_id: profileId, language: language.code, level });
-      setView({ name: "exam", exam: await waitForJob<MockExam>(job_id, setJob), grade: null });
+      setView({ name: "exam", exam: await waitForJob<MockExam>(job_id, setJob, waiting.next()), grade: null });
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (!(err instanceof JobCancelledError)) setError(err instanceof Error ? err.message : String(err));
       setView({ name: "menu" });
     }
   }
@@ -106,12 +143,12 @@ export function PracticePage() {
     }
   }
 
-  if (view.name === "loading") return <JobProgress job={job} mascot={language.mascot} title={view.title} lines={view.lines} />;
+  if (view.name === "loading") return <JobProgress job={job} mascot={language.mascot} title={view.title} lines={view.lines} onCancel={waiting.cancel} />;
   if (view.name === "grammar") {
     return (
       <GrammarSession
         set={view.set}
-        onQuit={() => setView({ name: "menu" })}
+        onQuit={backToMenu}
         onFinish={(answers) => void finishGrammar(view.set, answers)}
       />
     );
@@ -134,7 +171,7 @@ export function PracticePage() {
           <Button color="tangerine" onClick={() => void startGrammar(view.set.category)}>
             Otra ronda 🔁
           </Button>
-          <Button color="white" onClick={() => setView({ name: "menu" })}>
+          <Button color="white" onClick={backToMenu}>
             Volver
           </Button>
         </div>

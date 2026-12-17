@@ -102,12 +102,20 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
 
 export type Job<T> = {
   id: string;
-  status: "queued" | "running" | "done" | "error";
+  status: "queued" | "running" | "done" | "error" | "cancelled";
   progress: number;
   message: string;
   result: T | null;
   error: string | null;
+  ahead: number; // tareas que van antes en la cola del modelo
 };
+
+/** El alumno canceló la espera (o se fue de la página): no es un error que enseñar. */
+export class JobCancelledError extends Error {
+  constructor() {
+    super("Cancelado");
+  }
+}
 
 // --- Speaking --------------------------------------------------------------------
 
@@ -237,6 +245,7 @@ export const api = {
     request<void>(`/api/tutor/${profileId}/${language}`, { method: "DELETE" }),
 
   job: <T>(id: string) => request<Job<T>>(`/api/jobs/${id}`),
+  cancelJob: (id: string) => request<{ cancelled: boolean }>(`/api/jobs/${id}`, { method: "DELETE" }),
 
   cast: () => request<{ characters: Character[]; topics: Topic[] }>("/api/speaking/cast"),
   startSpeaking: (data: { profile_id: number; language: string; character_id?: string; topic_id?: string }) =>
@@ -312,13 +321,31 @@ export async function streamText(path: string, body: unknown, onText: (text: str
   return text;
 }
 
-/** Pregunta por un job cada poco hasta que termina; avisa de cada cambio. */
-export async function waitForJob<T>(id: string, onUpdate: (job: Job<T>) => void, every = 1200): Promise<T> {
-  for (;;) {
-    const job = await api.job<T>(id);
-    onUpdate(job);
-    if (job.status === "done") return job.result as T;
-    if (job.status === "error") throw new Error(job.error ?? "La tarea ha fallado");
-    await new Promise((resolve) => setTimeout(resolve, every));
+/**
+ * Pregunta por un job cada poco hasta que termina; avisa de cada cambio.
+ * Si `signal` se aborta (botón Cancelar o el alumno se va), cancela el job en el
+ * servidor para que no ocupe la cola del modelo, y lanza JobCancelledError.
+ */
+export async function waitForJob<T>(
+  id: string,
+  onUpdate: (job: Job<T>) => void,
+  signal?: AbortSignal,
+  every = 1200,
+): Promise<T> {
+  const cancel = () => void api.cancelJob(id).catch(() => undefined);
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    for (;;) {
+      if (signal?.aborted) throw new JobCancelledError();
+      const job = await api.job<T>(id);
+      if (signal?.aborted) throw new JobCancelledError();
+      onUpdate(job);
+      if (job.status === "done") return job.result as T;
+      if (job.status === "error") throw new Error(job.error ?? "La tarea ha fallado");
+      if (job.status === "cancelled") throw new JobCancelledError();
+      await new Promise((resolve) => setTimeout(resolve, every));
+    }
+  } finally {
+    signal?.removeEventListener("abort", cancel);
   }
 }

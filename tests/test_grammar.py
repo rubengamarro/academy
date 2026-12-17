@@ -68,7 +68,7 @@ def test_asks_for_spare_exercises() -> None:
     agent.create_exercises("verb_tense", count=5)
 
     messages, _, _ = llm.tool_calls[0]
-    assert "Create 7 exercises." in str(messages[0]["content"])
+    assert "Create 6 exercises." in str(messages[0]["content"])
 
 
 def test_no_valid_exercise_raises() -> None:

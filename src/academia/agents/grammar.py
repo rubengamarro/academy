@@ -147,8 +147,9 @@ Rules:
 - Every sentence must be different. Do not copy the student's sentences.
 - Write each "explanation" in {self.native_language}.
 - Answer only by calling create_exercises."""
-        # Pedimos alguno de más porque descartaremos los que no pasen la validación.
-        prompt = f"Create {count + 2} exercises."
+        # Pedimos uno de más porque descartaremos los que no pasen la validación
+        # (cada ejercicio extra son segundos de espera en CPU).
+        prompt = f"Create {count + 1} exercises."
         if student_errors:
             mistakes = "\n".join(f"- {e.original} -> {e.correction}" for e in student_errors)
             prompt += (

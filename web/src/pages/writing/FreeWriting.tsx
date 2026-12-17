@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { api, waitForJob, type FreeWritingResult, type Job } from "../../api";
+import { api, JobCancelledError, waitForJob, type FreeWritingResult, type Job } from "../../api";
 import { Button } from "../../components/Button";
 import { burstConfetti } from "../../components/Celebrations";
 import { Correction } from "../../components/Corrections";
@@ -8,6 +8,7 @@ import { JobProgress } from "../../components/JobProgress";
 import { Mascot } from "../../components/Mascot";
 import { useCourse } from "../../lib/course";
 import { applyCorrections, countWords } from "../../lib/highlight";
+import { useCancellable } from "../../lib/useCancellable";
 import { HighlightedText } from "./HighlightedText";
 
 const IDEAS = [
@@ -37,6 +38,7 @@ export function FreeWriting() {
   const [working, setWorking] = useState(false);
   const [result, setResult] = useState<FreeWritingResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const waiting = useCancellable();
 
   useEffect(() => {
     try {
@@ -51,18 +53,18 @@ export function FreeWriting() {
     setError(null);
     try {
       const { job_id } = await api.writeFree({ profile_id: profileId, language: language.code, text });
-      const done = await waitForJob<FreeWritingResult>(job_id, setJob);
+      const done = await waitForJob<FreeWritingResult>(job_id, setJob, waiting.next());
       setResult(done);
       if (done.errors.length === 0) burstConfetti();
       reward(done.xp);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      if (!(err instanceof JobCancelledError)) setError(err instanceof Error ? err.message : String(err));
     } finally {
       setWorking(false);
     }
   }
 
-  if (working) return <JobProgress job={job} mascot={language.mascot} title="Corrigiendo tu texto" lines={LINES} />;
+  if (working) return <JobProgress job={job} mascot={language.mascot} title="Corrigiendo tu texto" lines={LINES} onCancel={waiting.cancel} />;
 
   if (result) {
     return (

@@ -9,6 +9,9 @@ services:
     environment:
       # Mantener el modelo cargado 30 min: recargarlo en CPU tarda ~1 minuto.
       OLLAMA_KEEP_ALIVE: 30m
+      # Ventana de contexto: por defecto son 4096 tokens y los textos o charlas largas se
+      # cortaban sin avisar. 8192 cabe de sobra en 16 GB de RAM.
+      OLLAMA_CONTEXT_LENGTH: 8192
     volumes:
       # Volumen con nombre: los modelos descargados sobreviven a reinicios y a `docker compose down`.
       - ollama_data:/root/.ollama

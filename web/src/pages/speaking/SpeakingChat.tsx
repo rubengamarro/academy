@@ -1,13 +1,23 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
-import { api, streamText, waitForJob, type ConversationReport, type Job, type Partner, type XpGain } from "../../api";
+import {
+  api,
+  JobCancelledError,
+  streamText,
+  waitForJob,
+  type ConversationReport,
+  type Job,
+  type Partner,
+  type XpGain,
+} from "../../api";
 import { Button } from "../../components/Button";
 import { JobProgress } from "../../components/JobProgress";
 import type { Mood } from "../../components/Mascot";
 import { useCourse } from "../../lib/course";
 import { playAudio, stopAudio } from "../../lib/playAudio";
 import { sounds } from "../../lib/sounds";
+import { useCancellable } from "../../lib/useCancellable";
 import { useRecorder } from "../../lib/useRecorder";
 import { PartnerAvatar } from "./PartnerAvatar";
 import { SpeakingReport } from "./SpeakingReport";
@@ -37,6 +47,7 @@ export function SpeakingChat() {
   const [job, setJob] = useState<Job<unknown> | null>(null);
   const [result, setResult] = useState<{ report: ConversationReport | null; xp: XpGain | null } | null>(null);
   const started = useRef(false);
+  const waiting = useCancellable();
   const bottom = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -118,12 +129,17 @@ export function SpeakingChat() {
     setPhase("finishing");
     try {
       const { job_id } = await api.finishSpeaking(sessionId);
-      const done = await waitForJob<{ report: ConversationReport | null; xp: XpGain | null }>(job_id, setJob);
+      const done = await waitForJob<{ report: ConversationReport | null; xp: XpGain | null }>(
+        job_id,
+        setJob,
+        waiting.next(),
+      );
       setResult(done);
       setPhase("report");
       reward(done.xp);
     } catch (err) {
-      setProblem(err instanceof Error ? err.message : String(err));
+      // Cancelado: volvemos a la charla (la sesión sigue abierta y se puede terminar luego).
+      if (!(err instanceof JobCancelledError)) setProblem(err instanceof Error ? err.message : String(err));
       setPhase("idle");
     }
   }
@@ -140,7 +156,7 @@ export function SpeakingChat() {
   }
 
   if (phase === "finishing") {
-    return <JobProgress job={job} mascot={language.mascot} title="Preparando tu informe" lines={REPORT_LINES} />;
+    return <JobProgress job={job} mascot={language.mascot} title="Preparando tu informe" lines={REPORT_LINES} onCancel={waiting.cancel} />;
   }
   if (phase === "report" && result) {
     return <SpeakingReport report={result.report} xp={result.xp} />;
