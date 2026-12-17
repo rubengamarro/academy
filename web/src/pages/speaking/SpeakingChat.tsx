@@ -20,6 +20,7 @@ import { sounds } from "../../lib/sounds";
 import { SpeechQueue } from "../../lib/speechQueue";
 import { useCancellable } from "../../lib/useCancellable";
 import { useRecorder } from "../../lib/useRecorder";
+import { useVoiceCall } from "../../lib/useVoiceCall";
 import { PartnerAvatar } from "./PartnerAvatar";
 import { SpeakingReport } from "./SpeakingReport";
 
@@ -38,6 +39,8 @@ export function SpeakingChat() {
   const partner = (useLocation().state as { partner?: Partner } | null)?.partner;
   const { language, dashboard, reward } = useCourse();
   const recorder = useRecorder();
+  // Modo llamada: micro siempre abierto; la web detecta sola cuándo terminas de hablar.
+  const call = useVoiceCall((audio) => void handleAudio(audio));
   const [lines, setLines] = useState<Line[]>([]);
   const [draft, setDraft] = useState(""); // texto del interlocutor que va llegando
   const [phase, setPhase] = useState<Phase>("replying");
@@ -46,7 +49,10 @@ export function SpeakingChat() {
   const [slow, setSlow] = useState(["A1", "A2"].includes(dashboard.cefr_level));
   const [problem, setProblem] = useState<string | null>(null);
   const [job, setJob] = useState<Job<unknown> | null>(null);
-  const [result, setResult] = useState<{ report: ConversationReport | null; xp: XpGain | null } | null>(null);
+  const [result, setResult] = useState<{
+    report: ConversationReport | null;
+    xp: XpGain | null;
+  } | null>(null);
   const started = useRef(false);
   const waiting = useCancellable();
   const speech = useRef<SpeechQueue | null>(null);
@@ -63,6 +69,14 @@ export function SpeakingChat() {
   }, [lines, draft, phase]);
 
   useEffect(() => () => stopSpeaking(), []);
+
+  // En una llamada solo escuchamos cuando te toca: mientras tu compañero piensa o habla, no.
+  const { active: inCall, pause: pauseCall, resume: resumeCall } = call;
+  useEffect(() => {
+    if (!inCall) return;
+    if (phase === "idle") resumeCall();
+    else pauseCall();
+  }, [inCall, phase, pauseCall, resumeCall]);
 
   // El interlocutor abre la escena (una sola vez, aunque React monte dos veces en desarrollo).
   useEffect(() => {
@@ -108,26 +122,46 @@ export function SpeakingChat() {
     setInput("");
     setProblem(null);
     setLines((current) => [...current, { from: "student", text: message }]);
-    await partnerTurn(`/api/speaking/sessions/${sessionId}/messages`, { text: message });
+    await partnerTurn(`/api/speaking/sessions/${sessionId}/messages`, {
+      text: message,
+    });
+  }
+
+  async function handleAudio(audio: Blob) {
+    setPhase("transcribing");
+    try {
+      const { text } = await api.transcribe(audio, language.code);
+      if (text) await say(text);
+      else {
+        setProblem("No te he oído bien. ¿Lo repites un poco más alto?");
+        setPhase("idle");
+      }
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : String(err));
+      setPhase("idle");
+    }
+  }
+
+  async function toggleCall() {
+    setProblem(null);
+    if (call.active) {
+      call.hangUp();
+      sounds.recordStop();
+      return;
+    }
+    try {
+      await call.start();
+      sounds.recordStart();
+    } catch {
+      setProblem("No puedo usar tu micrófono. Revisa los permisos del navegador o escribe tu mensaje.");
+    }
   }
 
   async function toggleMic() {
     setProblem(null);
     if (recorder.recording) {
       sounds.recordStop();
-      const audio = await recorder.stop();
-      setPhase("transcribing");
-      try {
-        const { text } = await api.transcribe(audio, language.code);
-        if (text) await say(text);
-        else {
-          setProblem("No te he oído bien. ¿Lo repites un poco más alto?");
-          setPhase("idle");
-        }
-      } catch (err) {
-        setProblem(err instanceof Error ? err.message : String(err));
-        setPhase("idle");
-      }
+      await handleAudio(await recorder.stop());
       return;
     }
     stopSpeaking();
@@ -141,15 +175,15 @@ export function SpeakingChat() {
   }
 
   async function finish() {
+    call.hangUp();
     stopSpeaking();
     setPhase("finishing");
     try {
       const { job_id } = await api.finishSpeaking(sessionId);
-      const done = await waitForJob<{ report: ConversationReport | null; xp: XpGain | null }>(
-        job_id,
-        setJob,
-        waiting.next(),
-      );
+      const done = await waitForJob<{
+        report: ConversationReport | null;
+        xp: XpGain | null;
+      }>(job_id, setJob, waiting.next());
       setResult(done);
       setPhase("report");
       reward(done.xp);
@@ -172,7 +206,15 @@ export function SpeakingChat() {
   }
 
   if (phase === "finishing") {
-    return <JobProgress job={job} mascot={language.mascot} title="Preparando tu informe" lines={REPORT_LINES} onCancel={waiting.cancel} />;
+    return (
+      <JobProgress
+        job={job}
+        mascot={language.mascot}
+        title="Preparando tu informe"
+        lines={REPORT_LINES}
+        onCancel={waiting.cancel}
+      />
+    );
   }
   if (phase === "report" && result) {
     return <SpeakingReport report={result.report} xp={result.xp} />;
@@ -180,7 +222,13 @@ export function SpeakingChat() {
 
   const studentMessages = lines.filter((line) => line.from === "student").length;
   const mood: Mood =
-    phase === "replying" ? "thinking" : phase === "speaking" ? "talking" : phase === "recording" ? "happy" : "idle";
+    phase === "replying"
+      ? "thinking"
+      : phase === "speaking"
+        ? "talking"
+        : phase === "recording" || call.hearing
+          ? "happy"
+          : "idle";
   const busy = phase !== "idle";
 
   return (
@@ -221,7 +269,9 @@ export function SpeakingChat() {
                   <button
                     title="Escuchar otra vez"
                     className="ml-2 cursor-pointer align-middle text-base opacity-60 hover:opacity-100"
-                    onClick={async () => playAudio(await api.synthesize(language.code, line.text, slow)).catch(() => undefined)}
+                    onClick={async () =>
+                      playAudio(await api.synthesize(language.code, line.text, slow)).catch(() => undefined)
+                    }
                   >
                     🔁
                   </button>
@@ -245,37 +295,73 @@ export function SpeakingChat() {
 
       {/* Controles: micro grande + escribir */}
       <div className="card flex flex-col items-center gap-4 p-5">
-        <div className="relative grid place-items-center">
-          {recorder.recording && (
-            <motion.div
-              className="absolute rounded-full bg-bubblegum-300"
-              animate={{ width: 110 + recorder.level * 90, height: 110 + recorder.level * 90, opacity: 0.6 }}
-              transition={{ duration: 0.08 }}
-            />
+        <div className="flex items-center gap-6">
+          <div className="relative grid place-items-center">
+            {(recorder.recording || call.active) && (
+              <motion.div
+                className={`absolute rounded-full ${call.hearing || recorder.recording ? "bg-bubblegum-300" : "bg-mint-100"}`}
+                animate={{
+                  width: 110 + (call.active ? call.level : recorder.level) * 90,
+                  height: 110 + (call.active ? call.level : recorder.level) * 90,
+                  opacity: 0.6,
+                }}
+                transition={{ duration: 0.08 }}
+              />
+            )}
+            {call.active ? (
+              <motion.button
+                whileTap={{ scale: 0.9 }}
+                onClick={() => void toggleCall()}
+                className="raised relative grid h-24 w-24 cursor-pointer place-items-center rounded-full bg-coral-500 text-5xl text-white"
+                style={
+                  {
+                    "--raise-color": "var(--color-coral-700)",
+                  } as React.CSSProperties
+                }
+                aria-label="Colgar"
+                title="Colgar"
+              >
+                📵
+              </motion.button>
+            ) : (
+              <motion.button
+                whileTap={{ scale: 0.9 }}
+                disabled={busy && phase !== "recording"}
+                onClick={() => void toggleMic()}
+                className={`raised relative grid h-24 w-24 cursor-pointer place-items-center rounded-full text-5xl text-white disabled:opacity-40 ${
+                  recorder.recording ? "bg-coral-500" : "bg-bubblegum-500"
+                }`}
+                style={
+                  {
+                    "--raise-color": recorder.recording ? "var(--color-coral-700)" : "var(--color-bubblegum-700)",
+                  } as React.CSSProperties
+                }
+                aria-label={recorder.recording ? "Parar de grabar" : "Hablar"}
+              >
+                {recorder.recording ? "⏹️" : "🎙️"}
+              </motion.button>
+            )}
+          </div>
+          {!call.active && !recorder.recording && (
+            <Button color="mint" onClick={() => void toggleCall()} title="Habla sin pulsar nada, como en una llamada">
+              📞 Modo llamada
+            </Button>
           )}
-          <motion.button
-            whileTap={{ scale: 0.9 }}
-            disabled={busy && phase !== "recording"}
-            onClick={() => void toggleMic()}
-            className={`raised relative grid h-24 w-24 cursor-pointer place-items-center rounded-full text-5xl text-white disabled:opacity-40 ${
-              recorder.recording ? "bg-coral-500" : "bg-bubblegum-500"
-            }`}
-            style={{ "--raise-color": recorder.recording ? "var(--color-coral-700)" : "var(--color-bubblegum-700)" } as React.CSSProperties}
-            aria-label={recorder.recording ? "Parar de grabar" : "Hablar"}
-          >
-            {recorder.recording ? "⏹️" : "🎙️"}
-          </motion.button>
         </div>
         <p className="font-display font-semibold text-ink-soft">
-          {phase === "recording"
-            ? `Te escucho... ${recorder.seconds} s (pulsa para terminar)`
-            : phase === "transcribing"
-              ? "Entendiendo lo que has dicho..."
-              : phase === "replying"
-                ? `${partner.name} está pensando...`
-                : phase === "speaking"
-                  ? `${partner.name} está hablando...`
-                  : "Pulsa el micro para hablar"}
+          {call.active && phase === "idle"
+            ? call.hearing
+              ? "Te oigo... (cuando acabes, haz una pausa)"
+              : "Te escucho: habla cuando quieras 🎧"
+            : phase === "recording"
+              ? `Te escucho... ${recorder.seconds} s (pulsa para terminar)`
+              : phase === "transcribing"
+                ? "Entendiendo lo que has dicho..."
+                : phase === "replying"
+                  ? `${partner.name} está pensando...`
+                  : phase === "speaking"
+                    ? `${partner.name} está hablando...`
+                    : "Pulsa el micro para hablar, o usa el modo llamada"}
         </p>
 
         <form
