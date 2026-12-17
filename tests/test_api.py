@@ -29,7 +29,12 @@ def new_profile(client: TestClient, name: str = "Ana") -> int:
 
 
 def test_health(client: TestClient) -> None:
-    assert client.get("/api/health").json() == {"status": "ok", "llm_model": "qwen3:8b"}
+    assert client.get("/api/health").json() == {
+        "status": "ok",
+        "llm_model": "qwen3:8b",
+        "llm_provider": "ollama",
+        "llm_local": True,
+    }
 
 
 def test_languages_include_mascots(client: TestClient) -> None:

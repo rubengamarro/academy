@@ -4,9 +4,11 @@ Academia de idiomas con agentes de IA: hablas por voz con personajes, escribes y
 errores, haces ejercicios a tu medida y simulacros de examen, todo con mascotas, XP, rachas y
 logros. Proyecto piloto para aprender a diseñar agentes, subagentes y skills.
 
-Todo funciona **en local y gratis**: el modelo (`qwen3:8b`) corre en [Ollama](https://ollama.com),
-la voz con faster-whisper y Piper, y el código usa el SDK oficial `anthropic` (pasar a Claude real
-sería cambiar tres variables del `.env`).
+Por defecto todo funciona **en local y gratis**: el modelo (`qwen3:8b`) corre en
+[Ollama](https://ollama.com), la voz con faster-whisper y Piper, y el código usa el SDK oficial
+`anthropic`. Si tu ordenador no tiene GPU y va lento, puedes usar la **API de Claude** (de pago, por
+uso) cambiando `LLM_PROVIDER`, `LLM_API_KEY` y `LLM_MODEL` en el `.env`: mira `.env.example`, que
+explica las opciones y su coste aproximado. Las reglas de cada modelo están en `src/academia/llm.py`.
 
 ## Arrancar la academia (Docker)
 

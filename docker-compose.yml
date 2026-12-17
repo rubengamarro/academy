@@ -22,8 +22,10 @@ services:
     container_name: academia-api
     environment:
       LLM_BASE_URL: http://ollama:11434 # dentro de Docker, Ollama se llama "ollama"
-      LLM_API_KEY: ollama
-      LLM_MODEL: qwen3:8b
+      # Proveedor, modelo y clave salen de tu .env (por defecto, Ollama con qwen3:8b).
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      LLM_MODEL: ${LLM_MODEL:-qwen3:8b}
+      LLM_API_KEY: ${LLM_API_KEY:-ollama}
       DB_PATH: /data/academia.db
       VOICES_DIR: /data/voices
       WHISPER_MODEL: small

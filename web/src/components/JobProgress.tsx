@@ -1,4 +1,5 @@
 import type { Job, MascotKind } from "../api";
+import { useLlmInfo } from "../lib/useLlmInfo";
 import { useWaitingLines } from "../lib/useWaitingLines";
 import { Button } from "./Button";
 import { Mascot } from "./Mascot";
@@ -19,6 +20,7 @@ export function JobProgress({
   onCancel?: () => void;
 }) {
   const { seconds, line } = useWaitingLines(true, lines);
+  const llm = useLlmInfo();
   // Si hay otras tareas delante (p. ej. una corrección que sigue en marcha), lo decimos.
   const status =
     job?.status === "queued" && job.ahead > 0
@@ -35,9 +37,11 @@ export function JobProgress({
       <p className="text-sm text-ink-soft">
         {line} · {seconds} s
       </p>
-      <p className="max-w-md text-xs text-ink-soft">
-        El modelo trabaja en tu ordenador (sin internet), así que tarda un poco. ¡Merece la pena!
-      </p>
+      {llm?.llm_local !== false && (
+        <p className="max-w-md text-xs text-ink-soft">
+          El modelo trabaja en tu ordenador (sin internet), así que tarda un poco. ¡Merece la pena!
+        </p>
+      )}
       {onCancel && (
         <Button color="white" size="sm" onClick={onCancel}>
           Cancelar

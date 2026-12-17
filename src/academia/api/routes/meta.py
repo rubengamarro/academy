@@ -10,9 +10,14 @@ router = APIRouter(prefix="/api", tags=["meta"])
 
 
 @router.get("/health")
-def health(settings: SettingsDep) -> dict[str, str]:
+def health(settings: SettingsDep) -> dict[str, str | bool]:
     """Quick check that the API is alive (and which model it uses)."""
-    return {"status": "ok", "llm_model": settings.llm_model}
+    return {
+        "status": "ok",
+        "llm_model": settings.llm_model,
+        "llm_provider": settings.llm_provider,
+        "llm_local": settings.llm_provider == "ollama",
+    }
 
 
 @router.get("/languages")

@@ -244,6 +244,8 @@ export const api = {
   resetTutor: (profileId: number, language: string) =>
     request<void>(`/api/tutor/${profileId}/${language}`, { method: "DELETE" }),
 
+  health: () =>
+    request<{ status: string; llm_model: string; llm_provider: string; llm_local: boolean }>("/api/health"),
   job: <T>(id: string) => request<Job<T>>(`/api/jobs/${id}`),
   cancelJob: (id: string) => request<{ cancelled: boolean }>(`/api/jobs/${id}`, { method: "DELETE" }),
 
