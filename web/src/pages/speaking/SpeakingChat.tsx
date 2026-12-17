@@ -17,6 +17,7 @@ import type { Mood } from "../../components/Mascot";
 import { useCourse } from "../../lib/course";
 import { playAudio, stopAudio } from "../../lib/playAudio";
 import { sounds } from "../../lib/sounds";
+import { SpeechQueue } from "../../lib/speechQueue";
 import { useCancellable } from "../../lib/useCancellable";
 import { useRecorder } from "../../lib/useRecorder";
 import { PartnerAvatar } from "./PartnerAvatar";
@@ -48,13 +49,20 @@ export function SpeakingChat() {
   const [result, setResult] = useState<{ report: ConversationReport | null; xp: XpGain | null } | null>(null);
   const started = useRef(false);
   const waiting = useCancellable();
+  const speech = useRef<SpeechQueue | null>(null);
+
+  function stopSpeaking() {
+    speech.current?.stop();
+    speech.current = null;
+    stopAudio();
+  }
   const bottom = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [lines, draft, phase]);
 
-  useEffect(() => () => stopAudio(), []);
+  useEffect(() => () => stopSpeaking(), []);
 
   // El interlocutor abre la escena (una sola vez, aunque React monte dos veces en desarrollo).
   useEffect(() => {
@@ -67,17 +75,25 @@ export function SpeakingChat() {
   async function partnerTurn(path: string, body: unknown) {
     setPhase("replying");
     setDraft("");
+    // La voz empieza con la primera frase, mientras el resto del texto aún está llegando.
+    stopSpeaking();
+    const queue = voiceOn
+      ? new SpeechQueue(
+          (sentence) => api.synthesize(language.code, sentence, slow),
+          (err) => setProblem(`No he podido leer en voz alta: ${err instanceof Error ? err.message : err}`),
+        )
+      : null;
+    speech.current = queue;
     try {
-      const text = await streamText(path, body, setDraft);
+      const text = await streamText(path, body, (current) => {
+        setDraft(current);
+        queue?.update(current);
+      });
       setDraft("");
       setLines((current) => [...current, { from: "partner", text }]);
-      if (voiceOn && text.trim()) {
+      if (queue && text.trim()) {
         setPhase("speaking");
-        try {
-          await playAudio(await api.synthesize(language.code, text, slow));
-        } catch (err) {
-          setProblem(`No he podido leer en voz alta: ${err instanceof Error ? err.message : err}`);
-        }
+        await queue.finish(text);
       }
     } catch (err) {
       setProblem(err instanceof Error ? err.message : String(err));
@@ -114,7 +130,7 @@ export function SpeakingChat() {
       }
       return;
     }
-    stopAudio();
+    stopSpeaking();
     try {
       await recorder.start();
       sounds.recordStart();
@@ -125,7 +141,7 @@ export function SpeakingChat() {
   }
 
   async function finish() {
-    stopAudio();
+    stopSpeaking();
     setPhase("finishing");
     try {
       const { job_id } = await api.finishSpeaking(sessionId);
@@ -282,7 +298,7 @@ export function SpeakingChat() {
         </form>
 
         <div className="flex w-full items-center justify-between">
-          <Link to="../.." relative="path" className="font-bold text-ink-soft hover:underline" onClick={() => stopAudio()}>
+          <Link to="../.." relative="path" className="font-bold text-ink-soft hover:underline" onClick={stopSpeaking}>
             ← Salir sin informe
           </Link>
           <Button color="grape" disabled={busy || studentMessages === 0} onClick={() => void finish()}>
